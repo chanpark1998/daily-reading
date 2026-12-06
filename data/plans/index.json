@@ -1,0 +1,11 @@
+[
+ {
+  "id": "navigators-5x5x5",
+  "name": "Navigators 5x5x5 New Testament",
+  "short": "5x5x5 New Testament",
+  "description": "The whole New Testament, one chapter a day, five days a week. The Gospels are spread through the year.",
+  "file": "navigators-5x5x5.json",
+  "length": 260,
+  "daysPerWeek": 5
+ }
+]

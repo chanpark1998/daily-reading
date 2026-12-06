@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Reading</title>
+<meta name="description" content="One chapter a day, with notes and a place to reflect.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15171c" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Reading">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="wrap">
+  <main class="main">
+    <header class="top">
+      <div class="ribbon" aria-hidden="true"></div>
+      <p class="date" id="date"></p>
+      <h1 id="ref">Loading…</h1>
+      <p class="count" id="count"></p>
+      <div class="weekrow">
+        <div class="week" id="week" aria-label="Days read this week"></div>
+        <span class="soft small" id="weekN"></span>
+      </div>
+    </header>
+
+    <details class="card intro" id="intro" hidden>
+      <summary id="introSum"></summary>
+      <div id="introBody"></div>
+      <details class="deep" id="tiBox">
+        <summary>Go deeper: Tyndale's full introduction</summary>
+        <div id="tiBody"></div>
+        <p class="credit">Adapted from Tyndale Open Study Notes, © 2022 Tyndale House Publishers, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Reformatted; wording unchanged.</p>
+      </details>
+    </details>
+
+    <div class="context" id="context" hidden></div>
+
+    <div class="seg" role="group" aria-label="Translation">
+      <button data-tr="bsb" aria-pressed="true">BSB</button>
+      <button data-tr="esv" aria-pressed="false">ESV ↗</button>
+      <button data-tr="nlt" aria-pressed="false">NLT ↗</button>
+    </div>
+
+    <article id="text" class="scripture" aria-live="polite"></article>
+    <div class="outbox" id="outBox" hidden>
+      <a class="outgo" id="outGo" href="#" target="_blank" rel="noopener">Open in the Bible app ↗</a>
+      <p class="soft small">Come back here to write when you're done.</p>
+    </div>
+    <div class="src" id="textSrc"><span>Berean Standard Bible (public domain) · tap a verse to add it under Scripture</span><span class="kbd">⌘↩ to finish</span></div>
+  </main>
+
+  <aside class="side">
+    <details class="card" id="explain" hidden>
+      <summary><span id="explainT">After you read</span><small id="explainS"></small></summary>
+      <div id="explainBody"></div>
+      <div id="noticeWrap"><h4>One thing worth noticing</h4><p id="notice"></p></div>
+    </details>
+
+    <details class="card" id="comm">
+      <summary>Commentary<small id="commN"></small></summary>
+      <div id="commBody"></div>
+      <p class="credit">Study notes adapted from Tyndale Open Study Notes, © 2022 Tyndale House Publishers, licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Reformatted; wording unchanged. Free at <a href="http://www.tyndaleopenresources.com" target="_blank" rel="noopener">tyndaleopenresources.com</a>. Notes are keyed to the New Living Translation, so quoted words may differ slightly.</p>
+    </details>
+
+    <section class="card finish" id="finish">
+      <div id="ask">
+        <p class="soft small">SOAP — fill in as much or as little as you want.</p>
+        <div class="field"><label for="f-s"><span class="letter">S</span>Scripture<span class="hint">The verse that caught you.</span></label><textarea id="f-s" class="serif"></textarea></div>
+        <div class="field"><label for="f-o"><span class="letter">O</span>Observation<span class="hint">What does it say? What's happening, and what does it show about God?</span></label><textarea id="f-o"></textarea></div>
+        <div class="field"><label for="f-a"><span class="letter">A</span>Application<span class="hint">What does this mean for me today? One concrete thing.</span></label><textarea id="f-a"></textarea></div>
+        <div class="field"><label for="f-p"><span class="letter">P</span>Prayer<span class="hint">Talk to God about it, in a few honest lines.</span></label><textarea id="f-p"></textarea></div>
+        <button class="primary" id="doneBtn">Done</button>
+      </div>
+      <div class="done" id="after" hidden>
+        <h2>That's today.</h2>
+        <p class="soft" id="nextLine"></p>
+        <button class="ghost" id="moreBtn">Read the next one anyway</button>
+      </div>
+    </section>
+    <p class="status" id="status" role="status"></p>
+
+    <details class="plain" id="histBox"><summary>Past readings</summary><ul class="log" id="log"></ul></details>
+
+    <details class="plain" id="planBox"><summary>Plan and place</summary>
+      <p class="soft small" id="planDesc"></p>
+      <label class="row"><span>Plan</span><select id="planSel"></select></label>
+      <div class="row"><select id="jumpSel" aria-label="Move the ribbon to"></select><button class="ghost" id="jumpBtn">Move here</button></div>
+      <p class="soft small">There's no calendar, so you can't fall behind. It always opens to your next reading.</p>
+    </details>
+
+    <details class="plain" id="syncBox"><summary>Sync <small id="syncSum"></small></summary>
+      <div id="syncOff">
+        <p class="soft small">Paste the web app URL and key from your Apps Script setup. You only do this once; then use "Link another device".</p>
+        <label class="stack-l">Web app URL<input id="syncUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+        <label class="stack-l">Key<input id="syncKey" type="text" autocomplete="off" spellcheck="false"></label>
+        <button class="ghost" id="syncSave">Connect</button>
+      </div>
+      <div id="syncOn" hidden>
+        <p class="small" id="syncInfo"></p>
+        <div class="row"><button class="ghost" id="syncNow">Sync now</button><button class="ghost" id="syncLink">Link another device</button></div>
+        <p class="soft small" id="linkOut"></p>
+        <button class="linkish" id="syncForget">Disconnect this device</button>
+      </div>
+    </details>
+  </aside>
+</div>
+
+<div class="toast" id="toast" hidden><span id="toastT"></span><button id="toastB">See note</button></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

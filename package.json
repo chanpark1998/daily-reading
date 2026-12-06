@@ -1,0 +1,9 @@
+{
+  "name": "daily-reading",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "stamp": "python3 tools/stamp.py"
+  }
+}

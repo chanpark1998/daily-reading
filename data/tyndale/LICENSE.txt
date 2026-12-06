@@ -1,0 +1,5 @@
+Tyndale Open Study Notes and book introductions
+© 2022 Tyndale House Publishers. Licensed under Creative Commons Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
+Source: https://github.com/TyndaleDigitalProduct/CrossTrails (Tyndale Open Resources)
+Changes: converted from XML to JSON for this app; wording unchanged. These derived files are shared under the same license.
