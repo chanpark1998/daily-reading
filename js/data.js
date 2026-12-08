@@ -26,6 +26,8 @@ export const data = {
   notes: (book) => optional(getJSON(`data/tyndale/notes/${book}.json`)),
   intro: (book) => optional(getJSON(`data/tyndale/intros/${book}.json`)),
   guide: (book) => optional(getJSON(`data/guide/${book}.json`)),
+  /** Cross-references from a book's verses: { "3:16": ["ROM 5:8", …] }. */
+  xref: (book) => optional(getJSON(`data/xref/${book}.json`)).then((x) => x ?? {}),
 };
 
 /** Resolves once the service worker controls this page, so fetches get cached. */
@@ -45,6 +47,7 @@ export async function prefetchBooks(bookIds) {
         fetch(`data/tyndale/notes/${id}.json`),
         fetch(`data/tyndale/intros/${id}.json`),
         fetch(`data/guide/${id}.json`).catch(() => null),
+        fetch(`data/xref/${id}.json`),
       ]);
     } catch { return; } // offline: try again next launch
     await new Promise((r) => setTimeout(r, 150));

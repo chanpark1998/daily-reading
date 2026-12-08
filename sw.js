@@ -9,7 +9,7 @@
 //
 // VERSION and SHELL below are rewritten by tools/stamp.py; don't edit them by hand.
 
-const VERSION = '2a38f23e08';
+const VERSION = '06c4083150';
 const SHELL = [
   "./",
   "index.html",
@@ -18,11 +18,17 @@ const SHELL = [
   "data/books.json",
   "data/plans/index.json",
   "js/app.js",
+  "js/canon.js",
   "js/data.js",
+  "js/links.js",
+  "js/map.js",
   "js/merge.js",
+  "js/pages.js",
+  "js/progress.js",
   "js/refs.js",
   "js/store.js",
   "js/sync.js",
+  "js/ui.js",
   "js/util.js",
   "fonts/inter-latin-400-normal.woff2",
   "fonts/inter-latin-500-normal.woff2",
@@ -93,7 +99,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(staleWhileRevalidate(new Request(new URL('./', self.registration.scope)), SHELL_CACHE));
     return;
   }
-  const isData = url.pathname.includes('/data/bible/') || url.pathname.includes('/data/tyndale/');
+  const isData = url.pathname.includes('/data/bible/') || url.pathname.includes('/data/tyndale/') || url.pathname.includes('/data/xref/');
   event.respondWith(staleWhileRevalidate(req, isData ? DATA_CACHE : SHELL_CACHE));
 });
 

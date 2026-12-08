@@ -141,3 +141,24 @@ for code,v in guide.items():
     assert sorted(map(int,v['chapters']))==list(range(1,bymeta[code]['chapters']+1)),code
     dump(v,'guide',code+'.json')
 print('books',len(books),'notes',len(notes),'guide',len(guide))
+
+# ---- cross-references (OpenBible.info, CC BY) ----
+# Optional 7th argument: path to OpenBible's cross_references.txt
+if len(sys.argv) > 7:
+    OB="Gen Exod Lev Num Deut Josh Judg Ruth 1Sam 2Sam 1Kgs 2Kgs 1Chr 2Chr Ezra Neh Esth Job Ps Prov Eccl Song Isa Jer Lam Ezek Dan Hos Joel Amos Obad Jonah Mic Nah Hab Zeph Hag Zech Mal Matt Mark Luke John Acts Rom 1Cor 2Cor Gal Eph Phil Col 1Thess 2Thess 1Tim 2Tim Titus Phlm Heb Jas 1Pet 2Pet 1John 2John 3John Jude Rev".split()
+    O2U=dict(zip(OB,codes))
+    def conv(r):
+        b,c,v=r.split('-')[0].split('.')
+        return f'{O2U[b]} {c}:{v}'
+    xr={}
+    for line in open(sys.argv[7],encoding='utf8'):
+        if line.startswith('From'): continue
+        a,b,votes=line.rstrip('\n').split('\t')[:3]
+        votes=int(votes)
+        if votes<5: continue   # keep the stronger links only
+        src=conv(a);bk,cv=src.split(' ')
+        xr.setdefault(bk,{}).setdefault(cv,[]).append((votes,conv(b)))
+    for bk,m in xr.items():
+        out_m={cv:[r for _,r in sorted(lst,reverse=True)[:12]] for cv,lst in m.items()}
+        dump(out_m,'xref',bk+'.json')
+    print('xref books',len(xr))

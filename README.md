@@ -5,7 +5,13 @@ One chapter a day, with notes and a place to reflect. It's an installable web ap
 - **Plan:** Navigators 5x5x5 New Testament (one chapter a day, five days a week). Plans are data files, so more can be added (see below).
 - **Text:** Berean Standard Bible (public domain), with ESV and NLT links that open the Bible app.
 - **Notes:** Tyndale Open Study Notes (CC BY-SA 4.0), plus book walk-throughs, chapter orientation and explainers written for this app.
-- **Reflection:** SOAP (Scripture, Observation, Application, Prayer). Drafts save as you type.
+- **Reflection:** one line a day, with SOAP (Scripture, Observation, Application, Prayer) folded underneath. Tap verses to pin them. Drafts save as you type.
+- **Shelf:** every book is a spine that fills as you read and write. Finish a book and bind it: say what it's about in your own words and pick its key verse. Milestones mark the way.
+- **Idea cards (Zettelkasten):** turn what stood out into one idea, as a claim, with its verses and tags. The app suggests links from shared verses, OpenBible cross-references, tags and wording. A card with four links becomes a hub and invites a structure note: what those cards say together.
+- **Map:** your cards and links as a graph, coloured by part of the New Testament, so clusters show up over time.
+- **Echoes:** while you read, cards connected to the passage appear under "From your notes".
+- **Key-verse deck:** each bound book adds its key verse; a short spaced review brings them back.
+- **Notebook:** everything you've written, book by book, ready to print or save as PDF.
 
 ## Install on your devices
 
@@ -82,7 +88,7 @@ python3 tools/stamp.py   # refreshes the offline copy on every device
 - the guide text in `content/`
 
 ```sh
-python3 -I tools/build_data.py <bsb_dir> <tyndale_dir> content/notes content/walk content/explain data
+python3 -I tools/build_data.py <bsb_dir> <tyndale_dir> content/notes content/walk content/explain data <openbible_cross_references.txt>
 ```
 
 ## Credits
@@ -90,4 +96,5 @@ python3 -I tools/build_data.py <bsb_dir> <tyndale_dir> content/notes content/wal
 - Scripture: *The Holy Bible, Berean Standard Bible* (BSB), dedicated to the public domain.
 - Study notes and book introductions: Tyndale Open Study Notes, © 2022 Tyndale House Publishers, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Reformatted; wording unchanged.
 - Reading plan: The Navigators 5x5x5 New Testament Bible Reading Plan, reprinted for non-commercial use.
+- Cross-references: OpenBible.info, CC BY (filtered to stronger links).
 - Fonts: Literata and Inter (SIL Open Font License).

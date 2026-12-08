@@ -16,7 +16,13 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<div class="wrap">
+<nav class="tabs" aria-label="Sections">
+  <a href="#today" data-tab="today">Today</a>
+  <a href="#shelf" data-tab="shelf">Shelf</a>
+  <a href="#cards" data-tab="cards">Cards</a>
+  <a href="#map" data-tab="map">Map</a>
+</nav>
+<div class="wrap view" id="view-today">
   <main class="main">
     <header class="top">
       <div class="ribbon" aria-hidden="true"></div>
@@ -56,6 +62,10 @@
   </main>
 
   <aside class="side">
+    <details class="card" id="echo" hidden>
+      <summary>From your notes<small id="echoN"></small></summary>
+      <div id="echoBody"></div>
+    </details>
     <details class="card" id="explain" hidden>
       <summary><span id="explainT">After you read</span><small id="explainS"></small></summary>
       <div id="explainBody"></div>
@@ -70,17 +80,24 @@
 
     <section class="card finish" id="finish">
       <div id="ask">
-        <p class="soft small">SOAP — fill in as much or as little as you want.</p>
-        <div class="field"><label for="f-s"><span class="letter">S</span>Scripture<span class="hint">The verse that caught you.</span></label><textarea id="f-s" class="serif"></textarea></div>
-        <div class="field"><label for="f-o"><span class="letter">O</span>Observation<span class="hint">What does it say? What's happening, and what does it show about God?</span></label><textarea id="f-o"></textarea></div>
-        <div class="field"><label for="f-a"><span class="letter">A</span>Application<span class="hint">What does this mean for me today? One concrete thing.</span></label><textarea id="f-a"></textarea></div>
-        <div class="field"><label for="f-p"><span class="letter">P</span>Prayer<span class="hint">Talk to God about it, in a few honest lines.</span></label><textarea id="f-p"></textarea></div>
+        <div class="chips" id="verseChips"></div>
+        <label class="line-l" for="f-line">In one line: what stood out?</label>
+        <textarea id="f-line" class="one" rows="2" placeholder="Tap a verse above to pin it, then say why."></textarea>
+        <details class="soap" id="soapBox">
+          <summary>Go deeper · SOAP <small id="soapN"></small></summary>
+          <div class="field"><label for="f-s"><span class="letter">S</span>Scripture<span class="hint">The verse that caught you.</span></label><textarea id="f-s" class="serif"></textarea></div>
+          <div class="field"><label for="f-o"><span class="letter">O</span>Observation<span class="hint">What does it say? What's happening, and what does it show about God?</span></label><textarea id="f-o"></textarea></div>
+          <div class="field"><label for="f-a"><span class="letter">A</span>Application<span class="hint">What does this mean for me today? One concrete thing.</span></label><textarea id="f-a"></textarea></div>
+          <div class="field"><label for="f-p"><span class="letter">P</span>Prayer<span class="hint">Talk to God about it, in a few honest lines.</span></label><textarea id="f-p"></textarea></div>
+        </details>
         <button class="primary" id="doneBtn">Done</button>
       </div>
       <div class="done" id="after" hidden>
         <h2>That's today.</h2>
         <p class="soft" id="nextLine"></p>
-        <button class="ghost" id="moreBtn">Read the next one anyway</button>
+        <div class="bindcall" id="bindCall" hidden></div>
+        <div class="row center"><a class="btn" id="cardFromToday" href="#new-card">Make an idea card</a><button class="ghost" id="moreBtn">Read the next one anyway</button></div>
+        <p class="soft small" id="todayCards"></p>
       </div>
     </section>
     <p class="status" id="status" role="status"></p>
@@ -110,6 +127,8 @@
     </details>
   </aside>
 </div>
+
+<div class="wrap page view" id="view-page" hidden></div>
 
 <div class="toast" id="toast" hidden><span id="toastT"></span><button id="toastB">See note</button></div>
 

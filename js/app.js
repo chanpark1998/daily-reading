@@ -1,19 +1,24 @@
-// Daily Reading: the page itself. Content comes from data.js, your data from
-// store.js, and sync.js keeps devices in step.
+// Daily Reading: boot, routing and the Today screen. The other screens
+// (shelf, cards, map…) live in pages.js. Content comes from data.js, your data
+// from store.js, and sync.js keeps devices in step.
 
 import { $, esc, dateKey, fromDateKey, timeAgo, debounce } from './util.js';
 import { parseRef, formatRef, inRange, bibleAppUrl } from './refs.js';
 import { data, prefetchBooks } from './data.js';
 import { store } from './store.js';
 import { sync } from './sync.js';
+import { ctx, toast, celebrate } from './ui.js';
+import { echoes } from './links.js';
+import { isComplete, bound } from './progress.js';
+import { renderPage, PAGE_ROUTES } from './pages.js';
 
+const FIELDS = ['line', 's', 'o', 'a', 'p'];
 const SOAP = ['s', 'o', 'a', 'p'];
 
 const ui = {
-  books: [], byId: {}, plans: [], plan: null,
   idx: 0,            // plan reading shown on screen
-  mode: 'ask',       // 'ask' (reading + SOAP) or 'done' (finished for today)
-  ref: null, notes: [], renderSeq: 0,
+  mode: 'ask',       // 'ask' (reading + notes) or 'done' (finished for today)
+  ref: null, notes: [], verses: [], renderSeq: 0, lastEntryId: null,
 };
 
 // ---------- boot ----------
@@ -21,37 +26,57 @@ const ui = {
 async function boot() {
   registerServiceWorker();
   const linked = sync.takeLinkFromHash();
-  [ui.books, ui.plans] = await Promise.all([data.books(), data.planIndex()]);
-  ui.byId = Object.fromEntries(ui.books.map((b) => [b.id, b]));
-  await loadPlan(store.setting('plan', ui.plans[0].id));
+  [ctx.books, ctx.plans] = await Promise.all([data.books(), data.planIndex()]);
+  ctx.byId = Object.fromEntries(ctx.books.map((b) => [b.id, b]));
+  await loadPlan(store.setting('plan', ctx.plans[0].id));
   bindEvents();
   openToday();
   renderSync(sync.status());
   sync.onStatus(renderSync);
   store.onChange(onStoreChange);
+  addEventListener('hashchange', route);
+  route();
   sync.start();
   if (linked) toast('This device is now syncing.');
-  idle(() => prefetchBooks([...new Set(ui.plan.readings.map((r) => parseRef(r).book))]));
+  celebrate();
+  idle(() => prefetchBooks([...new Set(ctx.plan.readings.map((r) => parseRef(r).book))]));
 }
 
 async function loadPlan(id) {
-  const meta = ui.plans.find((p) => p.id === id) ?? ui.plans[0];
-  ui.plan = { ...meta, ...(await data.plan(meta.file)) };
-  $('planSel').innerHTML = ui.plans.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
-  $('planSel').value = ui.plan.id;
-  $('planDesc').textContent = ui.plan.description;
-  $('jumpSel').innerHTML = ui.plan.readings.map((r, i) => `<option value="${i}">Day ${i + 1} · ${esc(formatRef(r, ui.byId))}</option>`).join('');
+  const meta = ctx.plans.find((p) => p.id === id) ?? ctx.plans[0];
+  ctx.plan = { ...meta, ...(await data.plan(meta.file)) };
+  $('planSel').innerHTML = ctx.plans.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  $('planSel').value = ctx.plan.id;
+  $('planDesc').textContent = ctx.plan.description;
+  $('jumpSel').innerHTML = ctx.plan.readings.map((r, i) => `<option value="${i}">Day ${i + 1} · ${esc(formatRef(r, ctx.byId))}</option>`).join('');
 }
 
-const planLen = () => ui.plan.readings.length;
-const pos = () => store.pos(ui.plan.id) % planLen();
-const draftKey = (i) => `${ui.plan.id}|${i}`;
-const todaysEntry = () => store.readOn().filter((e) => e.planId === ui.plan.id).pop();
+// ---------- routing ----------
+
+/** #today (default), or one of the page routes in pages.js. */
+function route() {
+  const [name, ...rest] = location.hash.replace(/^#/, '').split('/');
+  const page = PAGE_ROUTES.includes(name) ? name : 'today';
+  for (const a of document.querySelectorAll('.tabs a')) {
+    const tab = a.dataset.tab;
+    a.setAttribute('aria-current', String(tab === page || (tab === 'cards' && ['card', 'new-card', 'edit-card', 'structure', 'new-structure', 'review'].includes(page)) || (tab === 'shelf' && ['book', 'bind', 'print'].includes(page))));
+  }
+  $('view-today').hidden = page !== 'today';
+  $('view-page').hidden = page === 'today';
+  if (page === 'today') { if (ui.mode === 'done') renderDoneExtras(); return; }
+  scrollTo(0, 0);
+  renderPage(page, rest.map(decodeURIComponent), { todayEntry: () => store.get('entries', ui.lastEntryId) ?? todaysEntry() });
+}
+
+const planLen = () => ctx.plan.readings.length;
+const pos = () => store.pos(ctx.plan.id) % planLen();
+const draftKey = (i) => `${ctx.plan.id}|${i}`;
+const todaysEntry = () => store.readOn().filter((e) => e.planId === ctx.plan.id).pop();
 
 /** Decide what to show when the app opens or the day changes. */
 function openToday() {
   const done = todaysEntry();
-  if (done) { show(done.idx ?? pos(), 'done'); } else { show(pos(), 'ask'); }
+  if (done) { ui.lastEntryId = done.id; show(done.idx ?? pos(), 'done'); } else show(pos(), 'ask');
 }
 
 // ---------- rendering ----------
@@ -59,14 +84,14 @@ function openToday() {
 async function show(idx, mode) {
   ui.idx = idx; ui.mode = mode;
   const seq = ++ui.renderSeq;
-  const ref = parseRef(ui.plan.readings[idx]);
+  const ref = parseRef(ctx.plan.readings[idx]);
   ui.ref = ref;
-  const book = ui.byId[ref.book];
+  const book = ctx.byId[ref.book];
 
   $('date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-  $('ref').textContent = formatRef(ref, ui.byId);
-  $('count').textContent = `Day ${idx + 1} of ${planLen()} · ${ui.plan.short}`;
-  $('doneBtn').textContent = `Done with ${formatRef(ref, ui.byId)}`;
+  $('ref').textContent = formatRef(ref, ctx.byId);
+  $('count').textContent = `Day ${idx + 1} of ${planLen()} · ${ctx.plan.short}`;
+  $('doneBtn').textContent = `Done with ${formatRef(ref, ctx.byId)}`;
   $('jumpSel').value = String(pos());
   renderWeek(); renderHistory(); renderMode(); renderTranslation();
 
@@ -82,21 +107,37 @@ async function show(idx, mode) {
   renderExplain(g);
   ui.notes = (notes?.[String(ref.chapter)] ?? []).filter(([v]) => v === 0 || inRange(ref, v));
   renderCommentary();
-  markVersesWithNotes();
+  markVerses();
+  renderEchoes();
 }
 
 function renderMode() {
   const done = ui.mode === 'done';
   $('ask').hidden = done; $('after').hidden = !done;
-  if (done) $('nextLine').textContent = `Tomorrow: ${formatRef(ui.plan.readings[pos()], ui.byId)}`;
-  else loadDraft();
+  if (done) renderDoneExtras(); else loadDraft();
+}
+
+/** The "That's today" card: next reading, binding a finished book, cards made today. */
+function renderDoneExtras() {
+  $('nextLine').textContent = `Tomorrow: ${formatRef(ctx.plan.readings[pos()], ctx.byId)}`;
+  const e = store.get('entries', ui.lastEntryId) ?? todaysEntry();
+  $('cardFromToday').href = e ? `#new-card/${encodeURIComponent(e.id)}` : '#new-card';
+  const made = e ? store.all('cards').filter((c) => c.entryId === e.id) : [];
+  $('todayCards').innerHTML = made.length
+    ? `Today's ${made.length === 1 ? 'card' : 'cards'}: ${made.map((c) => `<a href="#card/${encodeURIComponent(c.id)}">${esc(c.title)}</a>`).join(', ')}` : '';
+  const book = e ? ctx.byId[parseRef(e.ref).book] : null;
+  const call = $('bindCall');
+  if (book && isComplete(book) && !bound(book.id)) {
+    call.hidden = false;
+    call.innerHTML = `<p><b>You've read all of ${esc(book.name)}.</b> Bind it: say what the book is about in your own words, and pick its key verse.</p><a class="btn primary-btn" href="#bind/${book.id}">Bind ${esc(book.name)}</a>`;
+  } else call.hidden = true;
 }
 
 function renderScripture(chapter, ref) {
   if (!chapter) { $('text').innerHTML = '<p class="soft">Couldn’t load the text. Check your connection, or use ESV or NLT above.</p>'; return; }
   let verse = 0; const out = []; let pendingHead = null;
   for (const block of chapter) {
-    if (block.k === 'h') { pendingHead = (pendingHead ? pendingHead + '<br>' : '') + esc(block.t); continue; }
+    if (block.k === 'h') { pendingHead = (pendingHead ? `${pendingHead}<br>` : '') + esc(block.t); continue; }
     const segs = [];
     for (const [v, t] of block.s) {
       if (v) verse = v;
@@ -133,7 +174,7 @@ function renderIntro(book, ref, guide) {
 
 async function loadTyndaleIntro() {
   const blocks = await data.intro(ui.ref.book);
-  const tag = { h: 'h3', s: 'h5', l: 'p style="padding-left:1em"', p: 'p' };
+  const tag = { h: 'h3', s: 'h5', l: 'p class="li"', p: 'p' };
   $('tiBody').innerHTML = blocks?.length
     ? blocks.map(([t, x]) => `<${tag[t]}>${esc(x)}</${tag[t].split(' ')[0]}>`).join('')
     : '<p class="soft">Couldn’t load the introduction.</p>';
@@ -157,9 +198,22 @@ function renderCommentary() {
     `<div class="cn" data-cv="${v}"><span class="r">${esc(r)}</span>${segs.map(([em, t]) => (em ? `<b>${esc(t)}</b>` : esc(t))).join('')}</div>`).join('');
 }
 
-function markVersesWithNotes() {
+async function renderEchoes() {
+  const ref = ui.ref; const seq = ui.renderSeq;
+  const list = await echoes(ref);
+  if (seq !== ui.renderSeq) return;
+  $('echo').hidden = !list.length; $('echo').open = false;
+  $('echoN').textContent = list.length ? `· ${list.length} connected ${list.length === 1 ? 'card' : 'cards'}` : '';
+  $('echoBody').innerHTML = list.map(({ card, why }) =>
+    `<a class="mini" href="#card/${encodeURIComponent(card.id)}"><b>${esc(card.title)}</b><span class="soft small">${esc(why)}</span></a>`).join('');
+}
+
+/** Underline verse numbers that have a study note; highlight pinned verses. */
+function markVerses() {
   const withNotes = new Set(ui.notes.map(([v]) => v));
-  for (const sup of $('text').querySelectorAll('sup')) if (withNotes.has(Number(sup.textContent))) sup.classList.add('has');
+  for (const sup of $('text').querySelectorAll('sup')) sup.classList.toggle('has', withNotes.has(Number(sup.textContent)));
+  const pinned = new Set(ui.verses);
+  for (const s of $('text').querySelectorAll('.v')) s.classList.toggle('pick', pinned.has(Number(s.dataset.v)));
 }
 
 function renderTranslation() {
@@ -169,9 +223,9 @@ function renderTranslation() {
   $('text').hidden = out; $('textSrc').hidden = out; $('outBox').hidden = !out;
   if (out && ui.ref) {
     $('outGo').href = bibleAppUrl(ui.ref, tr);
-    $('outGo').textContent = `Open ${formatRef(ui.ref, ui.byId)} in ${tr.toUpperCase()} ↗`;
+    $('outGo').textContent = `Open ${formatRef(ui.ref, ctx.byId)} in ${tr.toUpperCase()} ↗`;
   }
-  $('f-s').placeholder = out ? `Type or paste the verse from the ${tr.toUpperCase()}…` : 'Tap a verse, or type it here…';
+  $('f-s').placeholder = out ? `Type or paste the verse from the ${tr.toUpperCase()}…` : 'Pinned verses appear here, or type one.';
 }
 
 function renderWeek() {
@@ -184,7 +238,7 @@ function renderWeek() {
     html += `<div class="day${key === dateKey() ? ' today' : ''}"><span class="dot${on ? ' on' : ''}"></span>${'SMTWTFS'[k]}</div>`;
   }
   $('week').innerHTML = html;
-  const goal = ui.plan.daysPerWeek ?? 7;
+  const goal = ctx.plan.daysPerWeek ?? 7;
   $('weekN').textContent = n >= goal ? `${goal} of ${goal} this week. Done for the week.` : `${n} of ${goal} this week`;
 }
 
@@ -192,7 +246,8 @@ function renderHistory() {
   const items = store.entries().slice(-100).reverse();
   $('log').innerHTML = items.length ? items.map((e) => {
     const when = fromDateKey(e.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-    const lines = SOAP.filter((k) => e[k]).map((k) => `<div class="n"><i>${k.toUpperCase()}</i>${esc(e[k])}</div>`).join('');
+    const lines = (e.line ? `<div class="n one">${esc(e.line)}</div>` : '') +
+      SOAP.filter((k) => e[k]).map((k) => `<div class="n"><i>${k.toUpperCase()}</i>${esc(e[k])}</div>`).join('');
     return `<li><b>${esc(e.label ?? e.ref)}</b> <span class="soft">· ${esc(when)}</span>${lines}</li>`;
   }).join('') : '<li class="soft">Nothing yet. Your first reading will show up here.</li>';
 }
@@ -212,29 +267,70 @@ function renderSync(s) {
   $('status').textContent = s.state === 'offline' || s.state === 'error' ? words[s.state] : '';
 }
 
-// ---------- SOAP drafts ----------
+// ---------- notes in progress ----------
 
 function loadDraft() {
   const d = store.draft(draftKey(ui.idx)) ?? {};
-  for (const k of SOAP) {
+  for (const k of FIELDS) {
     const t = $(`f-${k}`);
     if (document.activeElement !== t) { t.value = d[k] ?? ''; grow(t); }
   }
+  ui.verses = Array.isArray(d.verses) ? d.verses : [];
+  $('soapBox').open = SOAP.some((k) => d[k]);
+  renderChips(); markVerses(); soapCount();
 }
 const saveDraft = debounce(() => {
-  store.setDraft(draftKey(ui.idx), Object.fromEntries(SOAP.map((k) => [k, $(`f-${k}`).value])));
+  store.setDraft(draftKey(ui.idx), { ...Object.fromEntries(FIELDS.map((k) => [k, $(`f-${k}`).value])), verses: ui.verses });
 }, 600);
-function grow(t) { t.style.height = 'auto'; t.style.height = `${Math.max(t.classList.contains('serif') ? 130 : 120, t.scrollHeight + 2)}px`; }
+
+function grow(t) {
+  const min = t.classList.contains('one') ? 64 : 120;
+  t.style.height = 'auto'; t.style.height = `${Math.max(min, t.scrollHeight + 2)}px`;
+}
+function soapCount() {
+  const n = SOAP.filter((k) => $(`f-${k}`).value.trim()).length;
+  $('soapN').textContent = n ? `· ${n} of 4 filled` : '· optional';
+}
+
+function renderChips() {
+  const name = ctx.byId[ui.ref?.book]?.name ?? '';
+  $('verseChips').innerHTML = ui.verses.map((v) =>
+    `<button class="chip" data-unpin="${v}" aria-label="Unpin ${esc(name)} ${ui.ref.chapter}:${v}">${esc(name)} ${ui.ref.chapter}:${v} <span aria-hidden="true">×</span></button>`).join('');
+}
+
+/** Tap a verse: pin it (or unpin it). Pinned verses fill Scripture and seed today's card. */
+function toggleVerse(v) {
+  const i = ui.verses.indexOf(v);
+  if (i >= 0) ui.verses.splice(i, 1); else ui.verses.push(v);
+  ui.verses.sort((a, b) => a - b);
+  renderChips(); markVerses(); saveDraft();
+  if (i < 0) {
+    const has = ui.notes.some(([n]) => n === v);
+    toast(`Pinned ${ui.ref.chapter}:${v}`, has ? { label: 'See note', run: () => openNote(v) } : null);
+  }
+}
+
+function pinnedText() {
+  const name = ctx.byId[ui.ref.book].name;
+  return ui.verses.map((v) => {
+    const words = [...$('text').querySelectorAll(`.v[data-v="${v}"]`)].map((p) => p.textContent).join(' ').replace(/\s+/g, ' ').trim();
+    return `${name} ${ui.ref.chapter}:${v} — ${words}`;
+  }).join('\n\n');
+}
 
 function finish() {
   saveDraft.flush?.();
-  const fields = Object.fromEntries(SOAP.map((k) => [k, $(`f-${k}`).value.trim()]).filter(([, v]) => v));
-  store.addEntry({ planId: ui.plan.id, idx: ui.idx, ref: ui.plan.readings[ui.idx], label: formatRef(ui.plan.readings[ui.idx], ui.byId), ...fields });
+  const fields = Object.fromEntries(FIELDS.map((k) => [k, $(`f-${k}`).value.trim()]).filter(([, v]) => v));
+  if (!fields.s && ui.verses.length && store.setting('translation', 'bsb') === 'bsb') fields.s = pinnedText();
+  const verses = ui.verses.map((v) => `${ui.ref.book} ${ui.ref.chapter}:${v}`);
+  const e = store.addEntry({ planId: ctx.plan.id, idx: ui.idx, ref: ctx.plan.readings[ui.idx], label: formatRef(ctx.plan.readings[ui.idx], ctx.byId), verses, ...fields });
+  ui.lastEntryId = e.id;
   store.clearDraft(draftKey(ui.idx));
-  store.setPos(ui.plan.id, (ui.idx + 1) % planLen());
-  ui.mode = 'done';
-  renderWeek(); renderHistory(); renderMode();
+  store.setPos(ctx.plan.id, (ui.idx + 1) % planLen());
+  ui.mode = 'done'; ui.verses = [];
+  renderWeek(); renderHistory(); renderMode(); markVerses();
   $('finish').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  celebrate();
 }
 
 // ---------- changes from other devices ----------
@@ -242,24 +338,17 @@ function finish() {
 function onStoreChange(e) {
   if (e.local) { renderSync(sync.status()); return; }
   renderWeek(); renderHistory(); renderTranslation();
-  const typing = SOAP.some((k) => document.activeElement === $(`f-${k}`));
-  if (todaysEntry() && ui.mode === 'ask' && !typing && !store.draft(draftKey(ui.idx))) return openToday();
-  if (ui.mode === 'ask' && ui.idx !== pos() && !typing && !store.draft(draftKey(ui.idx))) return show(pos(), 'ask');
-  if (ui.mode === 'ask') loadDraft();
-  else $('nextLine').textContent = `Tomorrow: ${formatRef(ui.plan.readings[pos()], ui.byId)}`;
+  const typing = FIELDS.some((k) => document.activeElement === $(`f-${k}`));
+  const hasDraft = !!store.draft(draftKey(ui.idx));
+  if (todaysEntry() && ui.mode === 'ask' && !typing && !hasDraft) openToday();
+  else if (ui.mode === 'ask' && ui.idx !== pos() && !typing && !hasDraft) show(pos(), 'ask');
+  else if (ui.mode === 'ask') loadDraft();
+  else renderDoneExtras();
+  if (!$('view-page').hidden) route(); // refresh the open page with the new data
+  celebrate();
 }
 
 // ---------- events ----------
-
-let toastTimer = null;
-function toast(msg, noteVerse) {
-  $('toastT').textContent = msg;
-  const has = noteVerse != null && ui.notes.some(([v]) => v === noteVerse);
-  $('toastB').hidden = !has;
-  $('toastB').onclick = () => { $('toast').hidden = true; openNote(noteVerse); };
-  $('toast').hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 5000);
-}
 
 function openNote(v) {
   $('comm').open = true;
@@ -269,23 +358,13 @@ function openNote(v) {
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
 }
 
-function addVerseToScripture(v) {
-  const parts = [...$('text').querySelectorAll(`.v[data-v="${v}"]`)];
-  parts.forEach((p) => p.classList.add('pick'));
-  const words = parts.map((p) => p.textContent).join(' ').replace(/\s+/g, ' ').trim();
-  const name = ui.byId[ui.ref.book].name;
-  const f = $('f-s');
-  f.value = `${f.value.trim() ? `${f.value.trim()}\n\n` : ''}${name} ${ui.ref.chapter}:${v} — ${words}`;
-  grow(f); saveDraft();
-  toast(`Added ${ui.ref.chapter}:${v} to Scripture`, v);
-}
-
 function bindEvents() {
-  for (const k of SOAP) $(`f-${k}`).addEventListener('input', (e) => { grow(e.target); saveDraft(); });
+  for (const k of FIELDS) $(`f-${k}`).addEventListener('input', (e) => { grow(e.target); saveDraft(); if (k !== 'line') soapCount(); });
   $('doneBtn').addEventListener('click', finish);
   $('moreBtn').addEventListener('click', () => { show(pos(), 'ask'); scrollTo({ top: 0, behavior: 'smooth' }); });
+  $('verseChips').addEventListener('click', (e) => { const b = e.target.closest('[data-unpin]'); if (b) toggleVerse(Number(b.dataset.unpin)); });
   document.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && ui.mode === 'ask') { e.preventDefault(); finish(); }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && ui.mode === 'ask' && !$('view-today').hidden) { e.preventDefault(); finish(); }
   });
 
   $('text').addEventListener('click', (e) => {
@@ -293,7 +372,7 @@ function bindEvents() {
     const sup = e.target.closest('sup.has');
     if (sup) return openNote(Number(sup.textContent));
     const v = e.target.closest('.v');
-    if (v) addVerseToScripture(Number(v.dataset.v));
+    if (v) toggleVerse(Number(v.dataset.v));
   });
 
   for (const b of document.querySelectorAll('.seg button')) {
@@ -308,7 +387,7 @@ function bindEvents() {
   });
   $('jumpBtn').addEventListener('click', () => {
     const i = Number($('jumpSel').value);
-    store.setPos(ui.plan.id, i);
+    store.setPos(ctx.plan.id, i);
     show(i, 'ask'); scrollTo({ top: 0, behavior: 'smooth' });
   });
 
@@ -329,7 +408,7 @@ function bindEvents() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || dateKey() === lastDay) return;
     lastDay = dateKey();
-    const typing = SOAP.some((k) => $(`f-${k}`).value.trim());
+    const typing = FIELDS.some((k) => $(`f-${k}`).value.trim());
     if (ui.mode === 'done' || !typing) openToday();
   });
 }

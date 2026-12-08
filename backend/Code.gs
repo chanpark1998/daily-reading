@@ -85,12 +85,14 @@ function mergeStates(a, b) {
     for (const k of keys) out[k] = newer((x || {})[k], (y || {})[k]);
     return out;
   };
-  return {
-    v: 1,
-    settings: newer(a.settings, b.settings) || {},
-    progress: mergeMap(a.progress, b.progress),
-    entries: mergeMap(a.entries, b.entries),
-    drafts: mergeMap(a.drafts, b.drafts),
-  };
+  // settings is one record; every other top-level key is a map of records by id.
+  const out = { v: 1, settings: newer(a.settings, b.settings) || {} };
+  const kinds = new Set(['progress', 'entries', 'drafts', 'cards', 'links', 'bound', 'deck', 'structures',
+    ...Object.keys(a), ...Object.keys(b)]);
+  for (const k of kinds) {
+    if (k === 'v' || k === 'settings') continue;
+    out[k] = mergeMap(a[k], b[k]);
+  }
+  return out;
 }
 // MERGE-END
