@@ -9,7 +9,7 @@
 //
 // VERSION and SHELL below are rewritten by tools/stamp.py; don't edit them by hand.
 
-const VERSION = '06c4083150';
+const VERSION = '4c263232df';
 const SHELL = [
   "./",
   "index.html",

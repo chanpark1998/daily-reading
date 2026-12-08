@@ -244,6 +244,7 @@ p.one{font:17px/1.55 var(--serif)}
 #mapSvg .node circle{stroke:var(--bg);stroke-width:2}
 #mapSvg .halo{fill:none;stroke-width:2.5;stroke-dasharray:3 3}
 #mapSvg text{font:11px var(--sans);fill:var(--soft);text-anchor:middle;paint-order:stroke;stroke:var(--card);stroke-width:3px}
+#mapSvg:not(.zoomed) text:not(.hubl){display:none}
 #mapSvg text.hubl{font-weight:600;fill:var(--ink);font-size:12.5px}
 .zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
 .zoom button{width:40px;height:40px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:20px}

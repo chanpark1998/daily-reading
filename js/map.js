@@ -22,13 +22,13 @@ function layout(nodes, edges) {
         const a = nodes[i]; const b = nodes[j];
         let dx = a.x - b.x; let dy = a.y - b.y; let d2 = dx * dx + dy * dy || 0.01;
         if (d2 > 250000) continue;
-        const f = 1800 / d2; const d = Math.sqrt(d2); dx /= d; dy /= d;
+        const f = 3200 / d2; const d = Math.sqrt(d2); dx /= d; dy /= d;
         a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
       }
     }
     for (const [a, b] of E) {
       const dx = b.x - a.x; const dy = b.y - a.y; const d = Math.sqrt(dx * dx + dy * dy) || 1;
-      const f = (d - 70) * 0.02; a.vx += (dx / d) * f; a.vy += (dy / d) * f; b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
+      const f = (d - 95) * 0.02; a.vx += (dx / d) * f; a.vy += (dy / d) * f; b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
     }
     for (const n of nodes) {
       n.vx -= n.x * 0.004; n.vy -= n.y * 0.004; // gentle pull to the centre
@@ -72,10 +72,11 @@ export function renderMap(root) {
       }).join('')}</g></svg>
       <div class="zoom"><button data-z="0.8" aria-label="Zoom in">+</button><button data-z="1.25" aria-label="Zoom out">−</button></div>
     </div>
-    <p class="soft small">Drag to move, pinch or scroll to zoom, tap a dot to open it. Bigger dots have more links.</p>`;
+    <p class="soft small">Drag to move, pinch or scroll to zoom (zoom in to see every title), tap a dot to open it. Bigger dots have more links.</p>`;
 
   const svg = root.querySelector('#mapSvg');
-  const apply = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  const startW = vb.w;
+  const apply = () => { svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); svg.classList.toggle('zoomed', vb.w < startW * 0.7); };
   apply();
   const zoom = (k, cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2) => {
     const w = Math.max(120, Math.min(6000, vb.w * k)); const s = w / vb.w;
