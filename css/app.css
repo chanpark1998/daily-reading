@@ -68,6 +68,16 @@ h1{font:600 clamp(36px,9vw,50px)/1.05 var(--serif);margin:0;text-wrap:balance}
 
 .context{border-left:3px solid var(--rib);padding:2px 0 2px 16px;margin:0 0 20px;font-size:16.5px}
 
+/* weekly review */
+.tabs a.dot-on::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--rib);margin-left:5px;vertical-align:2px}
+.one-inline{font:16px/1.5 var(--serif)}
+
+/* short days */
+.shortrow{margin:-8px 0 14px}
+.resume{background:var(--card);border-radius:12px;padding:10px 14px;margin:0 0 16px;font-size:15px}
+.scripture .past{opacity:.45}
+.scripture .cut{text-align:center;padding:14px 0 6px;color:var(--soft);font-size:14px;border-top:1px dashed var(--line)}
+
 /* translation switch */
 .seg{display:flex;gap:6px;background:var(--card);border-radius:14px;padding:4px;margin:0 0 18px}
 .seg button{flex:1;border:0;background:transparent;font-size:15px;color:var(--soft)}

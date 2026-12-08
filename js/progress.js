@@ -15,7 +15,8 @@ export function bookProgress(bookId) {
   for (const e of store.entries()) {
     let r; try { r = parseRef(e.ref); } catch { continue; }
     if (r.book !== bookId) continue;
-    read.add(r.chapter); entries.push(e);
+    entries.push(e);
+    if (!e.partial) read.add(r.chapter); // a short day doesn't finish the chapter
     if (wrote(e)) written.add(r.chapter);
   }
   return { read, written, entries };
@@ -39,6 +40,8 @@ export function milestones() {
     { id: 'card-10', name: '10 idea cards', done: cards.length >= 10 },
     { id: 'hub-1', name: 'First hub: a card with four connections', done: cards.some((c) => degree(c.id) >= HUB_AT) },
     { id: 'structure-1', name: 'First structure note', done: store.all('structures').length >= 1 },
+    { id: 'week-1', name: 'First weekly review', done: store.all('reviews').some((r) => r.cardId) },
+    { id: 'week-8', name: 'Eight weekly reviews', done: store.all('reviews').filter((r) => r.cardId).length >= 8 },
     { id: 'luke-acts', name: 'Luke–Acts, both volumes', done: isBound(['LUK', 'ACT']) },
     { id: 'gospels', name: 'All four Gospels', done: isBound(g.gospels) },
     { id: 'card-50', name: '50 idea cards', done: cards.length >= 50 },

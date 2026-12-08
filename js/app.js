@@ -11,6 +11,7 @@ import { ctx, toast, celebrate } from './ui.js';
 import { echoes } from './links.js';
 import { isComplete, bound } from './progress.js';
 import { renderPage, PAGE_ROUTES } from './pages.js';
+import { pendingReview } from './weekly.js';
 
 const FIELDS = ['line', 's', 'o', 'a', 'p'];
 const SOAP = ['s', 'o', 'a', 'p'];
@@ -19,6 +20,10 @@ const ui = {
   idx: 0,            // plan reading shown on screen
   mode: 'ask',       // 'ask' (reading + notes) or 'done' (finished for today)
   ref: null, notes: [], verses: [], renderSeq: 0, lastEntryId: null,
+  chapter: null,     // the loaded chapter, for re-rendering
+  from: 1,           // first verse not yet read (after a short day)
+  short: false,      // reading just the next section today
+  cutAt: null,       // last verse of today's short section
 };
 
 // ---------- boot ----------
@@ -54,7 +59,13 @@ async function loadPlan(id) {
 // ---------- routing ----------
 
 /** #today (default), or one of the page routes in pages.js. */
+function renderNavDots() {
+  const a = document.querySelector('.tabs a[data-tab="cards"]');
+  if (a) a.classList.toggle('dot-on', !!pendingReview());
+}
+
 function route() {
+  renderNavDots();
   const [name, ...rest] = location.hash.replace(/^#/, '').split('/');
   const page = PAGE_ROUTES.includes(name) ? name : 'today';
   for (const a of document.querySelectorAll('.tabs a')) {
@@ -99,7 +110,13 @@ async function show(idx, mode) {
     data.chapter(ref.book, ref.chapter).catch(() => null), data.notes(ref.book), data.guide(ref.book),
   ]);
   if (seq !== ui.renderSeq) return; // a newer render started while loading
+  ui.chapter = chapter;
+  const res = store.resume(ctx.plan.id);
+  ui.from = res && res.idx === idx && mode === 'ask' ? res.from : 1;
+  ui.short = false;
   renderScripture(chapter, ref);
+  renderShort();
+  if (ui.from > 1) requestAnimationFrame(() => $('text').querySelector(`.v[data-v="${ui.from}"]`)?.scrollIntoView({ block: 'center' }));
   renderIntro(book, ref, guide);
   const g = guide?.chapters?.[String(ref.chapter)];
   $('context').hidden = !g?.context;
@@ -111,6 +128,18 @@ async function show(idx, mode) {
   renderEchoes();
 }
 
+/** The short-day switch and the "picking up where you left off" note. */
+function renderShort() {
+  const name = ctx.byId[ui.ref.book].name;
+  $('resumeNote').hidden = ui.from <= 1 || ui.mode !== 'ask';
+  $('resumeNote').textContent = `Picking up at verse ${ui.from}. Verses before it are dimmed.`;
+  $('shortRow').hidden = ui.mode !== 'ask' || store.setting('translation', 'bsb') !== 'bsb';
+  $('shortBtn').textContent = ui.short ? 'Read the whole chapter instead' : 'Short on time? Read just the next section';
+  $('doneBtn').textContent = ui.short
+    ? `Done for today · ${name} ${ui.ref.chapter}:${ui.from}–${ui.cutAt}`
+    : `Done with ${formatRef(ui.ref, ctx.byId)}`;
+}
+
 function renderMode() {
   const done = ui.mode === 'done';
   $('ask').hidden = done; $('after').hidden = !done;
@@ -119,12 +148,18 @@ function renderMode() {
 
 /** The "That's today" card: next reading, binding a finished book, cards made today. */
 function renderDoneExtras() {
-  $('nextLine').textContent = `Tomorrow: ${formatRef(ctx.plan.readings[pos()], ctx.byId)}`;
+  const res = store.resume(ctx.plan.id);
+  $('nextLine').textContent = res && res.idx === pos()
+    ? `Next time: ${formatRef(ctx.plan.readings[pos()], ctx.byId)}, from verse ${res.from}`
+    : `Tomorrow: ${formatRef(ctx.plan.readings[pos()], ctx.byId)}`;
   const e = store.get('entries', ui.lastEntryId) ?? todaysEntry();
   $('cardFromToday').href = e ? `#new-card/${encodeURIComponent(e.id)}` : '#new-card';
   const made = e ? store.all('cards').filter((c) => c.entryId === e.id) : [];
   $('todayCards').innerHTML = made.length
     ? `Today's ${made.length === 1 ? 'card' : 'cards'}: ${made.map((c) => `<a href="#card/${encodeURIComponent(c.id)}">${esc(c.title)}</a>`).join(', ')}` : '';
+  const wk = pendingReview();
+  $('weekCall').hidden = !wk;
+  if (wk) $('weekCall').innerHTML = `<p><b>Weekly review:</b> last week you wrote on ${wk.entries.length} days. Pick one line to keep as an idea card.</p><a class="btn" href="#week">Review last week</a>`;
   const book = e ? ctx.byId[parseRef(e.ref).book] : null;
   const call = $('bindCall');
   if (book && isComplete(book) && !bound(book.id)) {
@@ -133,17 +168,35 @@ function renderDoneExtras() {
   } else call.hidden = true;
 }
 
+/** Where a short day should stop: the end of the next section, at least five verses in. */
+function sectionEnd(chapter, from) {
+  let verse = 0; let last = 0; let pastStart = false; let started = 0;
+  for (const block of chapter) {
+    if (block.k === 'h') { if (pastStart && verse - started >= 4) return verse; continue; }
+    for (const [v] of block.s) { if (v) { verse = v; last = v; if (!pastStart && v >= from) { pastStart = true; started = v; } } }
+  }
+  if (!pastStart) return last;
+  return Math.min(last, Math.max(started + 9, from + 9));
+}
+
 function renderScripture(chapter, ref) {
   if (!chapter) { $('text').innerHTML = '<p class="soft">Couldn’t load the text. Check your connection, or use ESV or NLT above.</p>'; return; }
-  let verse = 0; const out = []; let pendingHead = null;
+  ui.cutAt = ui.short ? sectionEnd(chapter, ui.from) : null;
+  let verse = 0; const out = []; let pendingHead = null; let cutShown = false;
   for (const block of chapter) {
     if (block.k === 'h') { pendingHead = (pendingHead ? `${pendingHead}<br>` : '') + esc(block.t); continue; }
     const segs = [];
     for (const [v, t] of block.s) {
       if (v) verse = v;
       if (!inRange(ref, verse)) continue;
-      segs.push(`${v ? `<sup>${v}</sup>` : ''}<span class="v" data-v="${verse}">${esc(t)}</span>`);
+      if (ui.cutAt && verse > ui.cutAt) {
+        if (!cutShown) { cutShown = true; if (segs.length) { out.push(block.k === 'q' ? `<div class="q">${segs.join('')}</div>` : `<p>${segs.join('')}</p>`); segs.length = 0; } out.push(`<div class="cut">That's today's section. The rest of the chapter waits for next time.</div>`); }
+        continue;
+      }
+      const past = verse < ui.from ? ' past' : '';
+      segs.push(`${v ? `<sup>${v}</sup>` : ''}<span class="v${past}" data-v="${verse}">${esc(t)}</span>`);
     }
+    if (cutShown && !segs.length) continue;
     if (!segs.length) continue;
     if (pendingHead) { out.push(`<h5>${pendingHead}</h5>`); pendingHead = null; }
     out.push(block.k === 'q' ? `<div class="q">${segs.join('')}</div>` : `<p>${segs.join('')}</p>`);
@@ -323,10 +376,16 @@ function finish() {
   const fields = Object.fromEntries(FIELDS.map((k) => [k, $(`f-${k}`).value.trim()]).filter(([, v]) => v));
   if (!fields.s && ui.verses.length && store.setting('translation', 'bsb') === 'bsb') fields.s = pinnedText();
   const verses = ui.verses.map((v) => `${ui.ref.book} ${ui.ref.chapter}:${v}`);
-  const e = store.addEntry({ planId: ctx.plan.id, idx: ui.idx, ref: ctx.plan.readings[ui.idx], label: formatRef(ctx.plan.readings[ui.idx], ctx.byId), verses, ...fields });
+  const name = ctx.byId[ui.ref.book].name;
+  const last = ui.chapter ? sectionEnd(ui.chapter, 999) : null;
+  const short = ui.short && ui.cutAt && ui.cutAt < last;
+  const label = short ? `${name} ${ui.ref.chapter}:${ui.from}–${ui.cutAt}`
+    : ui.from > 1 ? `${name} ${ui.ref.chapter}:${ui.from}–${last}` : formatRef(ctx.plan.readings[ui.idx], ctx.byId);
+  const e = store.addEntry({ planId: ctx.plan.id, idx: ui.idx, ref: ctx.plan.readings[ui.idx], label, verses, ...(short ? { partial: true } : {}), ...fields });
   ui.lastEntryId = e.id;
   store.clearDraft(draftKey(ui.idx));
-  store.setPos(ctx.plan.id, (ui.idx + 1) % planLen());
+  if (short) store.setResume(ctx.plan.id, { idx: ui.idx, from: ui.cutAt + 1 });
+  else store.setPos(ctx.plan.id, (ui.idx + 1) % planLen()); // also clears any resume point
   ui.mode = 'done'; ui.verses = [];
   renderWeek(); renderHistory(); renderMode(); markVerses();
   $('finish').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -336,6 +395,7 @@ function finish() {
 // ---------- changes from other devices ----------
 
 function onStoreChange(e) {
+  renderNavDots();
   if (e.local) { renderSync(sync.status()); return; }
   renderWeek(); renderHistory(); renderTranslation();
   const typing = FIELDS.some((k) => document.activeElement === $(`f-${k}`));
@@ -361,6 +421,10 @@ function openNote(v) {
 function bindEvents() {
   for (const k of FIELDS) $(`f-${k}`).addEventListener('input', (e) => { grow(e.target); saveDraft(); if (k !== 'line') soapCount(); });
   $('doneBtn').addEventListener('click', finish);
+  $('shortBtn').addEventListener('click', () => {
+    ui.short = !ui.short;
+    renderScripture(ui.chapter, ui.ref); markVerses(); renderShort();
+  });
   $('moreBtn').addEventListener('click', () => { show(pos(), 'ask'); scrollTo({ top: 0, behavior: 'smooth' }); });
   $('verseChips').addEventListener('click', (e) => { const b = e.target.closest('[data-unpin]'); if (b) toggleVerse(Number(b.dataset.unpin)); });
   document.addEventListener('keydown', (e) => {
@@ -376,7 +440,7 @@ function bindEvents() {
   });
 
   for (const b of document.querySelectorAll('.seg button')) {
-    b.addEventListener('click', () => { store.setSetting('translation', b.dataset.tr); renderTranslation(); });
+    b.addEventListener('click', () => { store.setSetting('translation', b.dataset.tr); renderTranslation(); if (ui.chapter) renderShort(); });
   }
   $('tiBox').addEventListener('toggle', () => { if ($('tiBox').open && !$('tiBody').innerHTML) loadTyndaleIntro(); });
 

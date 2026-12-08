@@ -73,6 +73,13 @@ export const store = {
     state.progress = { ...state.progress, [planId]: { pos, updatedAt: Date.now() } };
     touch('progress');
   },
+  /** Where a short day stopped: { idx, from } (the verse to pick up at), or null. */
+  resume(planId) { return state.progress[planId]?.resume ?? null; },
+  setResume(planId, resume) {
+    const cur = state.progress[planId] ?? { pos: 0 };
+    state.progress = { ...state.progress, [planId]: { ...cur, resume, updatedAt: Date.now() } };
+    touch('progress');
+  },
 
   // ---- finished readings ----
   entries() { return this.all('entries').sort((a, b) => a.createdAt - b.createdAt); },

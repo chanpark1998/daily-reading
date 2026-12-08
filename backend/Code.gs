@@ -87,7 +87,7 @@ function mergeStates(a, b) {
   };
   // settings is one record; every other top-level key is a map of records by id.
   const out = { v: 1, settings: newer(a.settings, b.settings) || {} };
-  const kinds = new Set(['progress', 'entries', 'drafts', 'cards', 'links', 'bound', 'deck', 'structures',
+  const kinds = new Set(['progress', 'entries', 'drafts', 'cards', 'links', 'bound', 'deck', 'structures', 'reviews',
     ...Object.keys(a), ...Object.keys(b)]);
   for (const k of kinds) {
     if (k === 'v' || k === 'settings') continue;

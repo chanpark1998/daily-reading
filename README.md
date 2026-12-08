@@ -12,6 +12,8 @@ One chapter a day, with notes and a place to reflect. It's an installable web ap
 - **Echoes:** while you read, cards connected to the passage appear under "From your notes".
 - **Key-verse deck:** each bound book adds its key verse; a short spaced review brings them back.
 - **Notebook:** everything you've written, book by book, ready to print or save as PDF.
+- **Short days:** "Short on time? Read just the next section" stops at the end of the next section and still counts as a day. Next time picks up at the following verse.
+- **Weekly review:** each Sunday, last week's lines wait under Cards (a dot on the tab). Pick one and turn it into a card, or skip.
 
 ## Install on your devices
 
@@ -36,6 +38,21 @@ Your data lives in one file in your Drive, `daily-reading-data.json`. Anyone wit
 ### How sync works
 
 Each device keeps a full copy and works offline. When it's online, it sends its copy and gets back the merged result. Sync runs when the app opens, a couple of seconds after any change, when you switch away, and every few minutes. For each record (position in a plan, a finished reading, a draft, settings), the most recently changed copy wins. Finished readings are never deleted by sync. The rules live in `js/merge.js` and are copied into `backend/Code.gs`.
+
+## Using it from the Today app and a widget
+
+Both apps live on `chanpark1998.github.io`, so in Safari the Today app can read Daily Reading's summary directly:
+
+```js
+const { dailyReadingSummary } = await import('/daily-reading/share/summary.js');
+const s = await dailyReadingSummary();
+// { label: "Acts 7", detail: "from verse 17", done: false, day: 23, of: 260,
+//   weekCount: 2, weekGoal: 5, url: "https://chanpark1998.github.io/daily-reading/#today" }
+```
+
+Show it as a step in the morning routine: `📖 ${s.label} ${s.detail}`, checked when `s.done`, linking to `s.url`. It reads this browser's copy and, if sync is set up in Safari, asks your Apps Script for the latest, so readings done on another device count. It never changes your data.
+
+For the Scriptable widget, `share/scriptable-widget.js` has `dailyReadingLine()` (returns text like `📖 Acts 7 · 2/5 this week`) and a one-time `setupDailyReading()` that stores the sync URL and key in Scriptable's Keychain.
 
 ## Project layout
 

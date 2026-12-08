@@ -37,7 +37,7 @@ check('a cleared draft stays cleared', () => {
 });
 
 check('empty and missing inputs', () => {
-  assert.deepEqual(mergeStates(null, undefined), { v: 1, settings: {}, progress: {}, entries: {}, drafts: {}, cards: {}, links: {}, bound: {}, deck: {}, structures: {} });
+  assert.deepEqual(mergeStates(null, undefined), { v: 1, settings: {}, progress: {}, entries: {}, drafts: {}, cards: {}, links: {}, bound: {}, deck: {}, structures: {}, reviews: {} });
 });
 
 const books = JSON.parse(read('data/books.json'));

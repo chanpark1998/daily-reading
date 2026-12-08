@@ -11,8 +11,9 @@ import { bookProgress, isComplete, bound, milestones, wrote } from './progress.j
 import { suggest, linksOf, linkId, degree, HUB_AT, tagIndex, parseTags } from './links.js';
 import { groupOf } from './canon.js';
 import { renderMap } from './map.js';
+import { pendingReview, entriesInWeek, reviewsDone } from './weekly.js';
 
-export const PAGE_ROUTES = ['shelf', 'book', 'bind', 'cards', 'card', 'new-card', 'edit-card', 'structure', 'new-structure', 'edit-structure', 'review', 'print', 'map'];
+export const PAGE_ROUTES = ['shelf', 'book', 'bind', 'cards', 'card', 'new-card', 'edit-card', 'structure', 'new-structure', 'edit-structure', 'review', 'print', 'map', 'week'];
 
 const page = () => $('view-page');
 const go = (hash) => { location.hash = hash; };
@@ -33,7 +34,8 @@ const dueVerses = () => store.all('deck').filter((d) => d.due <= dateKey() && bo
 export function renderPage(name, args, helpers) {
   const fn = {
     shelf: renderShelf, book: renderBook, bind: renderBind, cards: renderCards, card: renderCard,
-    'new-card': (a) => renderCardEditor(null, a[0], helpers), 'edit-card': (a) => renderCardEditor(a[0]),
+    'new-card': (a) => renderCardEditor(null, a[0], a[1] === 'week' ? a[2] : null), 'edit-card': (a) => renderCardEditor(a[0]),
+    week: renderWeekReview,
     structure: renderStructure, 'new-structure': (a) => renderStructureEditor(null, a[0]), 'edit-structure': (a) => renderStructureEditor(a[0]),
     review: renderReview, print: renderPrint, map: () => renderMap(page()),
   }[name];
@@ -70,6 +72,9 @@ function renderShelf() {
       <section class="card pad"><h3>Key verses</h3>
         <p>${store.all('deck').length ? `${store.all('deck').length} in your deck. ${due ? `<b>${due} ready to review.</b>` : 'Nothing due today.'}` : 'Each book you bind adds its key verse to your deck.'}</p>
         ${due ? '<a class="btn" href="#review">Review verses</a>' : ''}</section>
+      <section class="card pad"><h3>Weekly review</h3>
+        ${pendingReview() ? '<p><b>Last week’s review is ready.</b> Pick one line and make it a card.</p><a class="btn primary-btn" href="#week">Start the review</a>'
+          : `<p>${reviewsDone() ? `${reviewsDone()} done so far. ` : ''}Each week, turn your best line into a card. The next one opens on Sunday.</p>`}</section>
       <section class="card pad"><h3>Your notebook</h3>
         <p>Everything you've written, book by book, ready to read or print.</p><a class="btn" href="#print">Open the notebook</a></section>
     </div>
@@ -259,7 +264,7 @@ function linkOffer(card, why) {
     <div class="why" hidden><input placeholder="Why do they connect? (optional, one line)"><button class="btn sm" data-link="${esc(card.id)}">Save link</button></div></div>`;
 }
 
-async function renderCardEditor(id, entryId, helpers) {
+async function renderCardEditor(id, entryId, reviewWeek = null) {
   const editing = id ? store.get('cards', id) : null;
   if (id && !editing) return go('#cards');
   const entry = editing?.entryId ? store.get('entries', editing.entryId)
@@ -306,6 +311,7 @@ async function renderCardEditor(id, entryId, helpers) {
     e.preventDefault();
     const t = $('c-title').value.trim(); if (!t) return;
     const rec = store.put('cards', { ...(editing ?? {}), title: t, body: $('c-body').value.trim(), refs: list, tags: parseTags($('c-tags').value), entryId: editing?.entryId ?? entry?.id ?? null });
+    if (reviewWeek) { store.put('reviews', { id: reviewWeek, cardId: rec.id }); toast('Weekly review done.'); }
     celebrate();
     go(cardLink(rec));
   };
@@ -409,4 +415,34 @@ function renderPrint() {
     ${body || '<p class="soft">Your notebook fills in as you read and write.</p>'}
     ${structs.length ? `<section class="nb-book"><h2>Structure notes</h2>${structs.map((s) => `<div class="nb-entry"><h4>${esc(s.title)}</h4><p>${esc(s.body ?? '').replace(/\n/g, '<br>')}</p></div>`).join('')}</section>` : ''}`;
   page().onclick = (e) => { if (e.target.id === 'printBtn') window.print(); };
+}
+
+// ---------- weekly review ----------
+
+function renderWeekReview() {
+  const p = pendingReview();
+  if (!p) {
+    page().innerHTML = `<p><a href="#shelf" class="back">← Shelf</a></p><section class="center-box"><h1>Nothing to review</h1>
+      <p class="soft">Each Sunday, last week's lines wait here. It needs at least two days with something written.</p><a class="btn" href="#today">Back to today</a></section>`;
+    return;
+  }
+  const start = fromDateKey(p.week); const end = new Date(start); end.setDate(start.getDate() + 6);
+  const span = `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+  page().innerHTML = `
+    <p><a href="#today" class="back">← Today</a></p>
+    <header class="phead"><h1>Last week</h1><p class="soft">${esc(span)} · ${p.entries.length} days written. Which line is worth keeping as an idea?</p></header>
+    <form id="weekForm">
+      <div class="radios">${p.entries.map((e, i) => `<label class="radio"><input type="radio" name="pick" value="${esc(e.id)}" ${i === 0 ? 'checked' : ''}>
+        <span><span class="soft small">${esc(e.label ?? e.ref)} · ${esc(fromDateKey(e.date).toLocaleDateString(undefined, { weekday: 'short' }))}</span><br>
+        <span class="one-inline">${esc(e.line || e.o || e.a || e.s || '')}</span></span></label>`).join('')}</div>
+      <p class="row"><button class="primary-btn btn" type="submit">Make it a card</button><button class="ghost" type="button" id="skipWeek">Skip this week</button></p>
+    </form>`;
+  page().onsubmit = (e) => {
+    e.preventDefault();
+    const id = page().querySelector('input[name=pick]:checked')?.value;
+    if (id) go(`#new-card/${encodeURIComponent(id)}/week/${p.week}`);
+  };
+  page().onclick = (e) => {
+    if (e.target.id === 'skipWeek') { store.put('reviews', { id: p.week, skipped: true }); toast('Skipped. See you next Sunday.'); go('#today'); }
+  };
 }
