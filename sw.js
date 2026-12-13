@@ -9,7 +9,7 @@
 //
 // VERSION and SHELL below are rewritten by tools/stamp.py; don't edit them by hand.
 
-const VERSION = 'bb8e12d89e';
+const VERSION = '9acfa5aff5';
 const SHELL = [
   "./",
   "index.html",
@@ -40,6 +40,7 @@ const SHELL = [
   "icons/icon-192.png",
   "icons/icon-512.png",
   "icons/icon-maskable-512.png",
+  "data/plans/navigators-5x5x5-sections.json",
   "data/plans/navigators-5x5x5.json",
   "data/guide/1CO.json",
   "data/guide/1JN.json",

@@ -9,7 +9,7 @@ import { store } from './store.js';
 import { sync } from './sync.js';
 import { ctx, toast, celebrate } from './ui.js';
 import { echoes } from './links.js';
-import { isComplete, bound } from './progress.js';
+import { isComplete, bound, setBooks } from './progress.js';
 import { renderPage, PAGE_ROUTES } from './pages.js';
 import { pendingReview } from './weekly.js';
 
@@ -33,6 +33,7 @@ async function boot() {
   const linked = sync.takeLinkFromHash();
   [ctx.books, ctx.plans] = await Promise.all([data.books(), data.planIndex()]);
   ctx.byId = Object.fromEntries(ctx.books.map((b) => [b.id, b]));
+  setBooks(ctx.byId);
   await loadPlan(store.setting('plan', ctx.plans[0].id));
   bindEvents();
   openToday();
@@ -50,6 +51,7 @@ async function boot() {
 async function loadPlan(id) {
   const meta = ctx.plans.find((p) => p.id === id) ?? ctx.plans[0];
   ctx.plan = { ...meta, ...(await data.plan(meta.file)) };
+  await carryOverPlace();
   $('planSel').innerHTML = ctx.plans.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
   $('planSel').value = ctx.plan.id;
   $('planDesc').textContent = ctx.plan.description;
@@ -77,6 +79,22 @@ function route() {
   if (page === 'today') { if (ui.mode === 'done') renderDoneExtras(); return; }
   scrollTo(0, 0);
   renderPage(page, rest.map(decodeURIComponent), { todayEntry: () => store.get('entries', ui.lastEntryId) ?? todaysEntry() });
+}
+
+/**
+ * Starting a plan that's a re-cut of another (e.g. the section-a-day version
+ * of 5x5x5): begin where you were in the original instead of at day 1.
+ */
+async function carryOverPlace() {
+  const p = ctx.plan; const base = p.basedOn;
+  if (!base || store.snapshot().progress?.[p.id] || !store.snapshot().progress?.[base]) return;
+  const meta = ctx.plans.find((x) => x.id === base); if (!meta) return;
+  const basePlan = await data.plan(meta.file);
+  const bp = store.pos(base) % basePlan.readings.length;
+  const at = parseRef(basePlan.readings[bp]);
+  const res = store.resume(base); const verse = res && res.idx === bp ? res.from : 1;
+  const i = p.readings.findIndex((r) => { const x = parseRef(r); return x.book === at.book && x.chapter === at.chapter && (x.to ?? 999) >= verse; });
+  if (i > 0) store.setPos(p.id, i);
 }
 
 const planLen = () => ctx.plan.readings.length;
@@ -119,9 +137,13 @@ async function show(idx, mode) {
   if (ui.from > 1) requestAnimationFrame(() => $('text').querySelector(`.v[data-v="${ui.from}"]`)?.scrollIntoView({ block: 'center' }));
   renderIntro(book, ref, guide);
   const g = guide?.chapters?.[String(ref.chapter)];
-  $('context').hidden = !g?.context;
+  const lastVerse = book.verses?.[ref.chapter - 1];
+  const firstPart = ref.from == null || ref.from === 1;
+  const lastPart = ref.to == null || !lastVerse || ref.to >= lastVerse;
+  // A section plan splits chapters: orient at the chapter's start, explain at its end.
+  $('context').hidden = !g?.context || !firstPart;
   $('context').textContent = g?.context ?? '';
-  renderExplain(g);
+  renderExplain(lastPart ? g : null);
   ui.notes = (notes?.[String(ref.chapter)] ?? []).filter(([v]) => v === 0 || inRange(ref, v));
   renderCommentary();
   markVerses();
@@ -133,7 +155,7 @@ function renderShort() {
   const name = ctx.byId[ui.ref.book].name;
   $('resumeNote').hidden = ui.from <= 1 || ui.mode !== 'ask';
   $('resumeNote').textContent = `Picking up at verse ${ui.from}. Verses before it are dimmed.`;
-  $('shortRow').hidden = ui.mode !== 'ask' || store.setting('translation', 'bsb') !== 'bsb';
+  $('shortRow').hidden = ui.mode !== 'ask' || store.setting('translation', 'bsb') !== 'bsb' || ui.ref.from != null;
   $('shortBtn').textContent = ui.short ? 'Read the whole chapter instead' : 'Short on time? Read just the next section';
   $('doneBtn').textContent = ui.short
     ? `Done for today · ${name} ${ui.ref.chapter}:${ui.from}–${ui.cutAt}`
@@ -148,6 +170,10 @@ function renderMode() {
 
 /** The "That's today" card: next reading, binding a finished book, cards made today. */
 function renderDoneExtras() {
+  const nextLabel = formatRef(ctx.plan.readings[pos()], ctx.byId);
+  $('moreBtn').textContent = ui.ref?.from != null ? `Keep going · ${nextLabel}` : 'Read the next one anyway';
+  $('moreBtn').classList.toggle('primary-btn', ui.ref?.from != null);
+  $('moreBtn').classList.toggle('btn', ui.ref?.from != null);
   const res = store.resume(ctx.plan.id);
   $('nextLine').textContent = res && res.idx === pos()
     ? `Next time: ${formatRef(ctx.plan.readings[pos()], ctx.byId)}, from verse ${res.from}`
@@ -381,7 +407,8 @@ function finish() {
   const short = ui.short && ui.cutAt && ui.cutAt < last;
   const label = short ? `${name} ${ui.ref.chapter}:${ui.from}–${ui.cutAt}`
     : ui.from > 1 ? `${name} ${ui.ref.chapter}:${ui.from}–${last}` : formatRef(ctx.plan.readings[ui.idx], ctx.byId);
-  const e = store.addEntry({ planId: ctx.plan.id, idx: ui.idx, ref: ctx.plan.readings[ui.idx], label, verses, ...(short ? { partial: true } : {}), ...fields });
+  const span = short ? [ui.from, ui.cutAt] : ui.from > 1 ? [ui.from, last] : null;
+  const e = store.addEntry({ planId: ctx.plan.id, idx: ui.idx, ref: ctx.plan.readings[ui.idx], label, verses, ...(short ? { partial: true } : {}), ...(span ? { span } : {}), ...fields });
   ui.lastEntryId = e.id;
   store.clearDraft(draftKey(ui.idx));
   if (short) store.setResume(ctx.plan.id, { idx: ui.idx, from: ui.cutAt + 1 });

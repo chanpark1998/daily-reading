@@ -2,7 +2,7 @@
 
 One chapter a day, with notes and a place to reflect. It's an installable web app (PWA) that works offline on iPhone, iPad and Mac, and syncs through your own Google Drive.
 
-- **Plan:** Navigators 5x5x5 New Testament (one chapter a day, five days a week). Plans are data files, so more can be added (see below).
+- **Plan:** Navigators 5x5x5 New Testament, by default a section a day (about 11 verses, split at the BSB's section headings), with "Keep going" for more. The chapter-a-day version is one tap away under Plan and place, and your place carries over. Plans are data files, so more can be added (see below).
 - **Text:** Berean Standard Bible (public domain), with ESV and NLT links that open the Bible app.
 - **Notes:** Tyndale Open Study Notes (CC BY-SA 4.0), plus book walk-throughs, chapter orientation and explainers written for this app.
 - **Reflection:** one line a day, with SOAP (Scripture, Observation, Application, Prayer) folded underneath. Tap verses to pin them. Drafts save as you type.
@@ -87,6 +87,14 @@ A plan is a JSON file in `data/plans/` plus an entry in `data/plans/index.json`:
 ```
 
 Each reading is a book code from `data/books.json` (USFM codes such as `MRK`, `1CO`, `PSA`) and a chapter, optionally with a verse range. The whole Bible text and Tyndale notes are included, so plans can use any book. The written guides (walk-throughs, explainers) currently cover the New Testament; other books show Tyndale's introduction and notes. Each plan keeps its own place, so switching plans and coming back doesn't lose anything.
+
+To make a section-a-day version of any chapter plan (and refresh verse counts in `books.json`):
+
+```sh
+python3 -I tools/make_section_plan.py <chapter plan id> <new plan id>
+```
+
+Run it again after `build_data.py`, which rewrites `books.json`.
 
 ## Before you push a change
 

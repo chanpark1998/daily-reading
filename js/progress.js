@@ -9,16 +9,31 @@ import { degree, HUB_AT } from './links.js';
 const SOAP = ['line', 's', 'o', 'a', 'p'];
 export const wrote = (e) => SOAP.some((k) => e[k] && String(e[k]).trim());
 
-/** { read: Set<chapter>, written: Set<chapter>, entries: [] } for one book. */
+let BOOKS = {};
+/** Called once at boot with books by id (each has `verses`: verse counts per chapter). */
+export function setBooks(byId) { BOOKS = byId; }
+
+/**
+ * { read: Set<chapter>, written: Set<chapter>, entries: [] } for one book.
+ * A chapter counts as read once every verse in it has been read, whether in
+ * one sitting or across several sections or short days.
+ */
 export function bookProgress(bookId) {
-  const read = new Set(); const written = new Set(); const entries = [];
+  const covered = new Map(); const written = new Set(); const entries = [];
+  const counts = BOOKS[bookId]?.verses ?? [];
   for (const e of store.entries()) {
     let r; try { r = parseRef(e.ref); } catch { continue; }
     if (r.book !== bookId) continue;
     entries.push(e);
-    if (!e.partial) read.add(r.chapter); // a short day doesn't finish the chapter
     if (wrote(e)) written.add(r.chapter);
+    const last = counts[r.chapter - 1] ?? 0;
+    let from = r.from ?? 1; let to = r.to ?? last;
+    if (e.span) [from, to] = e.span; // the verses actually read (short days)
+    else if (e.partial) continue;    // older short-day entries without a span
+    if (!covered.has(r.chapter)) covered.set(r.chapter, new Set());
+    for (let v = from; v <= to; v++) covered.get(r.chapter).add(v);
   }
+  const read = new Set([...covered].filter(([c, vs]) => vs.size >= (counts[c - 1] || Infinity) || (!counts.length && vs.size)).map(([c]) => c));
   return { read, written, entries };
 }
 
