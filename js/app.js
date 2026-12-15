@@ -36,6 +36,11 @@ async function boot() {
   [ctx.books, ctx.plans] = await Promise.all([data.books(), data.planIndex()]);
   ctx.byId = Object.fromEntries(ctx.books.map((b) => [b.id, b]));
   setBooks(ctx.byId);
+  // a paragraph a day is now the default; move over once from the older section/chapter plans
+  if (!store.seen('plan:paragraphs') && ctx.plans[0].id === 'navigators-5x5x5-paragraphs') {
+    if (store.setting('plan', null) !== ctx.plans[0].id) store.setSetting('plan', ctx.plans[0].id);
+    store.markSeen('plan:paragraphs');
+  }
   await loadPlan(store.setting('plan', ctx.plans[0].id));
   bindEvents();
   openToday();
@@ -88,13 +93,18 @@ function route() {
  * of 5x5x5): begin where you were in the original instead of at day 1.
  */
 async function carryOverPlace() {
-  const p = ctx.plan; const base = p.basedOn;
-  if (!base || store.snapshot().progress?.[p.id] || !store.snapshot().progress?.[base]) return;
-  const meta = ctx.plans.find((x) => x.id === base); if (!meta) return;
-  const basePlan = await data.plan(meta.file);
-  const bp = store.pos(base) % basePlan.readings.length;
-  const at = parseRef(basePlan.readings[bp]);
-  const res = store.resume(base); const verse = res && res.idx === bp ? res.from : 1;
+  const p = ctx.plan; const root = p.basedOn ?? p.id;
+  const progress = store.snapshot().progress ?? {};
+  if (progress[p.id]) return;
+  // the related plan (same base) you used most recently: chapters, sections or paragraphs
+  const from = ctx.plans.filter((x) => x.id !== p.id && (x.id === root || x.basedOn === root) && progress[x.id])
+    .sort((x, y) => (progress[y.id].updatedAt ?? 0) - (progress[x.id].updatedAt ?? 0))[0];
+  if (!from) return;
+  const other = await data.plan(from.file);
+  const op = store.pos(from.id) % other.readings.length;
+  const at = parseRef(other.readings[op]);
+  const res = store.resume(from.id);
+  const verse = res && res.idx === op ? res.from : (at.from ?? 1);
   const i = p.readings.findIndex((r) => { const x = parseRef(r); return x.book === at.book && x.chapter === at.chapter && (x.to ?? 999) >= verse; });
   if (i > 0) store.setPos(p.id, i);
 }
@@ -121,7 +131,7 @@ async function show(idx, mode) {
 
   $('date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   $('ref').textContent = formatRef(ref, ctx.byId);
-  $('count').textContent = `Day ${idx + 1} of ${planLen()} · ${ctx.plan.short}`;
+  $('count').textContent = `${ctx.byId[ref.book].name} · chapter ${ref.chapter} of ${ctx.byId[ref.book].chapters}`;
   $('doneBtn').textContent = `Done with ${formatRef(ref, ctx.byId)}`;
   $('jumpSel').value = String(pos());
   renderWeek(); renderHistory(); renderMode(); renderTranslation();
@@ -320,7 +330,8 @@ function renderWeek() {
   }
   $('week').innerHTML = html;
   const goal = ctx.plan.daysPerWeek ?? 7;
-  $('weekN').textContent = n >= goal ? `${goal} of ${goal} this week. Done for the week.` : `${n} of ${goal} this week`;
+  // no target to fall short of: just what you've done, counted up
+  $('weekN').textContent = n >= goal ? `${n} days this week. That's a full week.` : n ? `${n} ${n === 1 ? 'day' : 'days'} this week` : '';
 }
 
 function renderHistory() {

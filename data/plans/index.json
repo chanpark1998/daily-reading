@@ -1,5 +1,15 @@
 [
  {
+  "id": "navigators-5x5x5-paragraphs",
+  "name": "Navigators 5x5x5 New Testament, a paragraph a day",
+  "short": "5x5x5 New Testament · a paragraph a day",
+  "description": "The same order as the 5x5x5 plan, one paragraph a day: usually three to six verses, about a minute. Read it, write a line if something stood out, and you’re done. Tap “Keep going” any day you want more.",
+  "file": "navigators-5x5x5-paragraphs.json",
+  "length": 1854,
+  "daysPerWeek": 5,
+  "basedOn": "navigators-5x5x5"
+ },
+ {
   "id": "navigators-5x5x5-sections",
   "name": "Navigators 5x5x5 New Testament, a section a day",
   "short": "5x5x5 New Testament · a section a day",
