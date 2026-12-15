@@ -1,5 +1,5 @@
 // Daily Reading: boot, routing and the Today screen. The other screens
-// (shelf, cards, map…) live in pages.js. Content comes from data.js, your data
+// (shelf, map…) live in pages.js. Content comes from data.js, your data
 // from store.js, and sync.js keeps devices in step.
 
 import { $, esc, dateKey, fromDateKey, timeAgo, debounce } from './util.js';
@@ -9,7 +9,7 @@ import { store } from './store.js';
 import { sync } from './sync.js';
 import { ctx, toast, celebrate } from './ui.js';
 import { renderVine } from './vine.js';
-import { echoes } from './links.js';
+import { relatedToPassage } from './graph.js';
 import { isComplete, bound, setBooks, wrote } from './progress.js';
 import { renderPage, PAGE_ROUTES } from './pages.js';
 import { pendingReview } from './weekly.js';
@@ -64,7 +64,7 @@ async function loadPlan(id) {
 
 /** #today (default), or one of the page routes in pages.js. */
 function renderNavDots() {
-  const a = document.querySelector('.tabs a[data-tab="cards"]');
+  const a = document.querySelector('.tabs a[data-tab="shelf"]');
   if (a) a.classList.toggle('dot-on', !!pendingReview());
 }
 
@@ -74,7 +74,7 @@ function route() {
   const page = PAGE_ROUTES.includes(name) ? name : 'today';
   for (const a of document.querySelectorAll('.tabs a')) {
     const tab = a.dataset.tab;
-    a.setAttribute('aria-current', String(tab === page || (tab === 'cards' && ['card', 'new-card', 'edit-card', 'structure', 'new-structure', 'review'].includes(page)) || (tab === 'shelf' && ['book', 'bind', 'print'].includes(page))));
+    a.setAttribute('aria-current', String(tab === page || (tab === 'shelf' && ['book', 'bind', 'print', 'review', 'week', 'card', 'new-card', 'edit-card', 'structure', 'new-structure', 'cards'].includes(page))));
   }
   $('view-today').hidden = page !== 'today';
   $('view-page').hidden = page === 'today';
@@ -170,7 +170,7 @@ function renderMode() {
   if (done) renderDoneExtras(); else loadDraft();
 }
 
-/** The "That's today" card: next reading, binding a finished book, cards made today. */
+/** The "That's today" card: the vine, next reading, binding a finished book, looking back. */
 function renderDoneExtras() {
   // the newest leaf unfurls once, right after you finish; after that it's just there
   const grow = ui.unfurl; ui.unfurl = null;
@@ -184,13 +184,9 @@ function renderDoneExtras() {
     ? `Next time: ${formatRef(ctx.plan.readings[pos()], ctx.byId)}, from verse ${res.from}`
     : `Tomorrow: ${formatRef(ctx.plan.readings[pos()], ctx.byId)}`;
   const e = store.get('entries', ui.lastEntryId) ?? todaysEntry();
-  $('cardFromToday').href = e ? `#new-card/${encodeURIComponent(e.id)}` : '#new-card';
-  const made = e ? store.all('cards').filter((c) => c.entryId === e.id) : [];
-  $('todayCards').innerHTML = made.length
-    ? `Today's ${made.length === 1 ? 'card' : 'cards'}: ${made.map((c) => `<a href="#card/${encodeURIComponent(c.id)}">${esc(c.title)}</a>`).join(', ')}` : '';
   const wk = pendingReview();
   $('weekCall').hidden = !wk;
-  if (wk) $('weekCall').innerHTML = `<p><b>Weekly review:</b> last week you wrote on ${wk.entries.length} days. Pick one line to keep as an idea card.</p><a class="btn" href="#week">Review last week</a>`;
+  if (wk) $('weekCall').innerHTML = `<p><b>Last week:</b> you wrote on ${wk.entries.length} days. Star the one that mattered most.</p><a class="btn" href="#week">Look back</a>`;
   const book = e ? ctx.byId[parseRef(e.ref).book] : null;
   const call = $('bindCall');
   if (book && isComplete(book) && !bound(book.id)) {
@@ -282,14 +278,15 @@ function renderCommentary() {
     `<div class="cn" data-cv="${v}"><span class="r">${esc(r)}</span>${segs.map(([em, t]) => (em ? `<b>${esc(t)}</b>` : esc(t))).join('')}</div>`).join('');
 }
 
+/** Earlier reflections connected to this passage, folded away until you open it. */
 async function renderEchoes() {
   const ref = ui.ref; const seq = ui.renderSeq;
-  const list = await echoes(ref);
+  const list = await relatedToPassage(ref, dateKey());
   if (seq !== ui.renderSeq) return;
   $('echo').hidden = !list.length; $('echo').open = false;
-  $('echoN').textContent = list.length ? `· ${list.length} connected ${list.length === 1 ? 'card' : 'cards'}` : '';
-  $('echoBody').innerHTML = list.map(({ card, why }) =>
-    `<a class="mini" href="#card/${encodeURIComponent(card.id)}"><b>${esc(card.title)}</b><span class="soft small">${esc(why)}</span></a>`).join('');
+  $('echoN').textContent = list.length ? `· ${list.length} earlier ${list.length === 1 ? 'day' : 'days'}` : '';
+  $('echoBody').innerHTML = list.map(({ e, why }) =>
+    `<a class="mini" href="#book/${encodeURIComponent(parseRef(e.ref).book)}"><b>${esc(e.label ?? e.ref)}</b>${e.line ? `<span>${esc(e.line)}</span>` : ''}<span class="soft small">${esc(why)}</span></a>`).join('');
 }
 
 /** Underline verse numbers that have a study note; highlight pinned verses. */
@@ -382,7 +379,7 @@ function renderChips() {
     `<button class="chip" data-unpin="${v}" aria-label="Unpin ${esc(name)} ${ui.ref.chapter}:${v}">${esc(name)} ${ui.ref.chapter}:${v} <span aria-hidden="true">×</span></button>`).join('');
 }
 
-/** Tap a verse: pin it (or unpin it). Pinned verses fill Scripture and seed today's card. */
+/** Tap a verse: pin it (or unpin it). Pinned verses fill Scripture and connect days on the map. */
 function toggleVerse(v) {
   const i = ui.verses.indexOf(v);
   if (i >= 0) ui.verses.splice(i, 1); else ui.verses.push(v);

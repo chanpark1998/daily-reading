@@ -8,13 +8,13 @@ One chapter a day, with notes and a place to reflect. It's an installable web ap
 - **Reflection:** one line a day, with SOAP (Scripture, Observation, Application, Prayer) folded underneath. Tap verses to pin them. Drafts save as you type.
 - **Vineyard:** the top of the Shelf is an ink-wash row of vines, one plant per book in Bible order and one vine per kind of book. Every day you write on grows a leaf, sized by how much you wrote; every finished book hangs a bunch of grapes. Leaves start light green and deepen over a few months, and turn gold after a year. Tap a leaf to read that day. On the done screen, today's leaf unfurls. Drawn by `js/vine.js`.
 - **Shelf:** every book is a spine that fills as you read and write. Finish a book and bind it: say what it's about in your own words and pick its key verse. Milestones mark the way.
-- **Idea cards (Zettelkasten):** turn what stood out into one idea, as a claim, with its verses and tags. The app suggests links from shared verses, OpenBible cross-references, tags and wording. A card with four links becomes a hub and invites a structure note: what those cards say together.
-- **Map:** your cards and links as a graph, coloured by part of the New Testament, so clusters show up over time.
-- **Echoes:** while you read, cards connected to the passage appear under "From your notes".
+- **Idea cards are retired.** Older cards, links and structure notes stay in your data and sync, but the app no longer asks for them.
+- **Map:** built for you from what you write, nothing extra to do. Every day you wrote is a dot; days connect when they pin the same verse, when their verses point to each other by cross-reference, or when you read the same passage again. Words you keep coming back to across chapters, and any #tags you type in a reflection, become themes that grow into hubs. It settles like Obsidian's graph: drag a dot and its neighbours follow, tap to focus. See `js/graph.js` and `js/map.js`.
+- **Echoes:** while you read, earlier reflections connected to the passage wait under "From your notes", folded away until you open them.
 - **Key-verse deck:** each bound book adds its key verse; a short spaced review brings them back.
 - **Notebook:** everything you've written, book by book, ready to print or save as PDF.
 - **Short days:** "Short on time? Read just the next section" stops at the end of the next section and still counts as a day. Next time picks up at the following verse.
-- **Weekly review:** each Sunday, last week's lines wait under Cards (a dot on the tab). Pick one and turn it into a card, or skip.
+- **Looking back:** each Sunday, last week's reflections wait on the Shelf (a dot on the tab). Star the day that mattered most; starred days stand out on the map. Or skip.
 
 ## Install on your devices
 

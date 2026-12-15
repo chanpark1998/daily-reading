@@ -45,6 +45,8 @@ export function refLabel(ref) {
 
 /** Celebrate milestones reached since last time (once per device). */
 export function celebrate() {
+  // the milestone list changed when idea cards were retired: don't announce old progress as new
+  if (!store.seen('milestones:v2')) { newMilestones().forEach((m) => store.markSeen(`milestone:${m.id}`)); store.markSeen('milestones:v2'); return; }
   const fresh = newMilestones();
   if (!fresh.length) return;
   fresh.forEach((m) => store.markSeen(`milestone:${m.id}`));

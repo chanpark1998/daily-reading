@@ -9,7 +9,7 @@
 //
 // VERSION and SHELL below are rewritten by tools/stamp.py; don't edit them by hand.
 
-const VERSION = '618a80fb93';
+const VERSION = '104938931c';
 const SHELL = [
   "./",
   "index.html",
@@ -20,6 +20,7 @@ const SHELL = [
   "js/app.js",
   "js/canon.js",
   "js/data.js",
+  "js/graph.js",
   "js/links.js",
   "js/map.js",
   "js/merge.js",

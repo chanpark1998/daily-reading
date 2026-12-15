@@ -1,6 +1,5 @@
-// The weekly review: once a week, look back at last week's one-liners and
-// turn the best one into an idea card. Daily writing stays light; the card
-// collection still grows by about one good card a week.
+// Looking back: once a week, glance at last week's reflections and star the
+// one that mattered most. One tap; starred days stand out on the map.
 
 import { dateKey, fromDateKey } from './util.js';
 import { store } from './store.js';
@@ -33,4 +32,4 @@ export function pendingReview() {
   return entries.length >= 2 ? { week, entries } : null;
 }
 
-export const reviewsDone = () => store.all('reviews').filter((r) => r.cardId).length;
+export const reviewsDone = () => store.all('reviews').filter((r) => r.cardId || r.entryId).length;

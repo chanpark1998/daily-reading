@@ -49,7 +49,6 @@ export function renderPage(name, args, helpers) {
 function renderShelf() {
   const books = planBooks();
   const entries = store.entries();
-  const cards = store.all('cards');
   const nBound = books.filter((b) => bound(b.id)).length;
   const chaptersRead = books.reduce((n, b) => n + bookProgress(b.id).read.size, 0);
   const total = books.reduce((n, b) => n + b.chapters, 0);
@@ -66,7 +65,7 @@ function renderShelf() {
   const ms = milestones();
   page().innerHTML = `
     <header class="phead"><h1>Your shelf</h1>
-      <p class="soft">${nBound} of ${books.length} books bound · ${chaptersRead} of ${total} chapters · ${cards.length} ${cards.length === 1 ? 'card' : 'cards'} · ${entries.filter(wrote).length} written entries</p></header>
+      <p class="soft">${entries.filter(wrote).length} days written · ${chaptersRead} of ${total} chapters · ${nBound} of ${books.length} books bound</p></header>
     <section class="vineyard" id="vineyard" aria-label="Your vineyard: a leaf for every day you wrote, grapes for every finished book"></section>
     <p class="soft small legend">A leaf for each day you wrote, sized by how much · grapes for each finished book · tap a leaf to read that day</p>
     <div class="shelf">${spines}</div>
@@ -75,9 +74,9 @@ function renderShelf() {
       <section class="card pad"><h3>Key verses</h3>
         <p>${store.all('deck').length ? `${store.all('deck').length} in your deck. ${due ? `<b>${due} ready to review.</b>` : 'Nothing due today.'}` : 'Each book you bind adds its key verse to your deck.'}</p>
         ${due ? '<a class="btn" href="#review">Review verses</a>' : ''}</section>
-      <section class="card pad"><h3>Weekly review</h3>
-        ${pendingReview() ? '<p><b>Last week’s review is ready.</b> Pick one line and make it a card.</p><a class="btn primary-btn" href="#week">Start the review</a>'
-          : `<p>${reviewsDone() ? `${reviewsDone()} done so far. ` : ''}Each week, turn your best line into a card. The next one opens on Sunday.</p>`}</section>
+      <section class="card pad"><h3>Looking back</h3>
+        ${pendingReview() ? '<p><b>Last week is ready.</b> Star the day that mattered most.</p><a class="btn primary-btn" href="#week">Look back</a>'
+          : `<p>${reviewsDone() ? `${reviewsDone()} ${reviewsDone() === 1 ? 'week' : 'weeks'} starred so far. ` : ''}Each Sunday, glance at last week and star one day. Starred days stand out on the map.</p>`}</section>
       <section class="card pad"><h3>Your notebook</h3>
         <p>Everything you've written, book by book, ready to read or print.</p><a class="btn" href="#print">Open the notebook</a></section>
     </div>
@@ -92,20 +91,19 @@ async function renderBook([id]) {
   const p = bookProgress(id); const bd = bound(id);
   const byChapter = new Map();
   for (const e of p.entries) { const c = parseRef(e.ref).chapter; if (!byChapter.has(c)) byChapter.set(c, []); byChapter.get(c).push(e); }
-  const cards = store.all('cards').filter((c) => (c.refs ?? []).some((r) => { try { return parseRef(r).book === id; } catch { return false; } }));
+  const starred = new Set(store.all('reviews').map((r) => r.entryId).filter(Boolean));
   const chapters = [...byChapter.keys()].sort((a, b) => a - b).map((c) => {
     const items = byChapter.get(c).map((e) => `
-      <div class="entry"><p class="soft small">${esc(fmtDate(e.date))}</p>
+      <div class="entry"><p class="soft small">${esc(fmtDate(e.date))}${starred.has(e.id) ? ' · ★' : ''}</p>
         ${e.line ? `<p class="one">${esc(e.line)}</p>` : ''}
         ${SOAP.filter((k) => e[k]).map((k) => `<p class="soapline"><i>${k.toUpperCase()}</i>${esc(e[k])}</p>`).join('')}
         ${!wrote(e) ? '<p class="soft small">Read, no notes.</p>' : ''}</div>`).join('');
-    const cc = cards.filter((x) => (x.refs ?? []).some((r) => parseRef(r).chapter === c));
-    return `<section class="chap"><h3>${esc(book.name)} ${c}</h3>${items}${cc.map((x) => `<a class="mini" href="${cardLink(x)}"><b>${esc(x.title)}</b></a>`).join('')}</section>`;
+    return `<section class="chap"><h3>${esc(book.name)} ${c}</h3>${items}</section>`;
   }).join('');
   page().innerHTML = `
     <p><a href="#shelf" class="back">← Shelf</a></p>
     <header class="phead"><h1>${esc(book.name)}</h1>
-      <p class="soft">${p.read.size} of ${book.chapters} chapters read · ${p.written.size} written on · ${cards.length} ${cards.length === 1 ? 'card' : 'cards'}${bd ? ` · bound ${esc(fmtDate(dateKey(new Date(bd.boundAt))))}` : ''}</p></header>
+      <p class="soft">${p.read.size} of ${book.chapters} chapters read · ${p.written.size} written on${bd ? ` · bound ${esc(fmtDate(dateKey(new Date(bd.boundAt))))}` : ''}</p></header>
     ${bd ? `<section class="bound-sum"><p class="big">${esc(bd.summary)}</p>${bd.keyRef ? `<blockquote><span>${esc(bd.keyText ?? '')}</span><cite>${esc(refLabel(bd.keyRef))}</cite></blockquote>` : ''}<a class="linkish" href="#bind/${id}">Edit</a></section>`
       : isComplete(book) ? `<section class="card pad"><p><b>You've read all of ${esc(book.name)}.</b></p><a class="btn primary-btn" href="#bind/${id}">Bind ${esc(book.name)}</a></section>`
         : `<div class="bar"><span style="width:${(p.read.size / book.chapters) * 100}%"></span></div>`}
@@ -434,17 +432,20 @@ function renderWeekReview() {
   const span = `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
   page().innerHTML = `
     <p><a href="#today" class="back">← Today</a></p>
-    <header class="phead"><h1>Last week</h1><p class="soft">${esc(span)} · ${p.entries.length} days written. Which line is worth keeping as an idea?</p></header>
+    <header class="phead"><h1>Last week</h1><p class="soft">${esc(span)} · ${p.entries.length} days written. Which day mattered most?</p></header>
     <form id="weekForm">
       <div class="radios">${p.entries.map((e, i) => `<label class="radio"><input type="radio" name="pick" value="${esc(e.id)}" ${i === 0 ? 'checked' : ''}>
         <span><span class="soft small">${esc(e.label ?? e.ref)} · ${esc(fromDateKey(e.date).toLocaleDateString(undefined, { weekday: 'short' }))}</span><br>
         <span class="one-inline">${esc(e.line || e.o || e.a || e.s || '')}</span></span></label>`).join('')}</div>
-      <p class="row"><button class="primary-btn btn" type="submit">Make it a card</button><button class="ghost" type="button" id="skipWeek">Skip this week</button></p>
+      <p class="row"><button class="primary-btn btn" type="submit">★ Star it</button><button class="ghost" type="button" id="skipWeek">Skip this week</button></p>
     </form>`;
   page().onsubmit = (e) => {
     e.preventDefault();
     const id = page().querySelector('input[name=pick]:checked')?.value;
-    if (id) go(`#new-card/${encodeURIComponent(id)}/week/${p.week}`);
+    if (!id) return;
+    store.put('reviews', { id: p.week, entryId: id });
+    toast('Starred. It stands out on your map now.', { label: 'See the map', run: () => go('#map') });
+    go('#today');
   };
   page().onclick = (e) => {
     if (e.target.id === 'skipWeek') { store.put('reviews', { id: p.week, skipped: true }); toast('Skipped. See you next Sunday.'); go('#today'); }

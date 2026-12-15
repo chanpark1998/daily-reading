@@ -4,7 +4,6 @@
 import { parseRef } from './refs.js';
 import { store } from './store.js';
 import { GROUPS } from './canon.js';
-import { degree, HUB_AT } from './links.js';
 
 const SOAP = ['line', 's', 'o', 'a', 'p'];
 export const wrote = (e) => SOAP.some((k) => e[k] && String(e[k]).trim());
@@ -45,24 +44,23 @@ export function milestones() {
   const isBound = (ids) => ids.every((id) => bound(id));
   const anyBound = (ids) => ids.some((id) => bound(id));
   const g = Object.fromEntries(GROUPS.map((x) => [x.id, x.books]));
-  const cards = store.all('cards');
+  const days = store.entries().filter(wrote).length;
+  const weeks = store.all('reviews').filter((r) => r.cardId || r.entryId).length;
   const nt = [...g.gospels, ...g.acts, ...g.paul, ...g.general, ...g.rev];
   return [
-    { id: 'card-1', name: 'First idea card', done: cards.length >= 1 },
+    { id: 'days-1', name: 'First day written', done: days >= 1 },
+    { id: 'days-7', name: 'Seven days written', done: days >= 7 },
     { id: 'bound-1', name: 'First book bound', done: store.all('bound').length >= 1 },
-    { id: 'link-1', name: 'First connection', done: store.all('links').length >= 1 },
+    { id: 'week-1', name: 'First week looked back on', done: weeks >= 1 },
+    { id: 'days-30', name: 'Thirty days written', done: days >= 30 },
     { id: 'gospel-1', name: 'First Gospel bound', done: anyBound(g.gospels) },
-    { id: 'card-10', name: '10 idea cards', done: cards.length >= 10 },
-    { id: 'hub-1', name: 'First hub: a card with four connections', done: cards.some((c) => degree(c.id) >= HUB_AT) },
-    { id: 'structure-1', name: 'First structure note', done: store.all('structures').length >= 1 },
-    { id: 'week-1', name: 'First weekly review', done: store.all('reviews').some((r) => r.cardId) },
-    { id: 'week-8', name: 'Eight weekly reviews', done: store.all('reviews').filter((r) => r.cardId).length >= 8 },
     { id: 'luke-acts', name: 'Luke–Acts, both volumes', done: isBound(['LUK', 'ACT']) },
+    { id: 'week-8', name: 'Eight weeks looked back on', done: weeks >= 8 },
+    { id: 'days-100', name: 'A hundred days written', done: days >= 100 },
     { id: 'gospels', name: 'All four Gospels', done: isBound(g.gospels) },
-    { id: 'card-50', name: '50 idea cards', done: cards.length >= 50 },
     { id: 'paul', name: "All of Paul's letters", done: isBound(g.paul) },
     { id: 'general', name: 'All the general letters', done: isBound(g.general) },
-    { id: 'card-100', name: '100 idea cards', done: cards.length >= 100 },
+    { id: 'days-200', name: 'Two hundred days written', done: days >= 200 },
     { id: 'nt', name: 'The whole New Testament', done: isBound(nt) },
   ];
 }
