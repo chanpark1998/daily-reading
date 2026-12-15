@@ -8,8 +8,9 @@ import { data, prefetchBooks } from './data.js';
 import { store } from './store.js';
 import { sync } from './sync.js';
 import { ctx, toast, celebrate } from './ui.js';
+import { renderVine } from './vine.js';
 import { echoes } from './links.js';
-import { isComplete, bound, setBooks } from './progress.js';
+import { isComplete, bound, setBooks, wrote } from './progress.js';
 import { renderPage, PAGE_ROUTES } from './pages.js';
 import { pendingReview } from './weekly.js';
 
@@ -24,6 +25,7 @@ const ui = {
   from: 1,           // first verse not yet read (after a short day)
   short: false,      // reading just the next section today
   cutAt: null,       // last verse of today's short section
+  unfurl: null,      // entry whose new leaf grows in on the done screen
 };
 
 // ---------- boot ----------
@@ -170,6 +172,9 @@ function renderMode() {
 
 /** The "That's today" card: next reading, binding a finished book, cards made today. */
 function renderDoneExtras() {
+  // the newest leaf unfurls once, right after you finish; after that it's just there
+  const grow = ui.unfurl; ui.unfurl = null;
+  renderVine($('vineStrip'), { height: 210, unfurl: grow, tappable: false });
   const nextLabel = formatRef(ctx.plan.readings[pos()], ctx.byId);
   $('moreBtn').textContent = ui.ref?.from != null ? `Keep going · ${nextLabel}` : 'Read the next one anyway';
   $('moreBtn').classList.toggle('primary-btn', ui.ref?.from != null);
@@ -410,6 +415,7 @@ function finish() {
   const span = short ? [ui.from, ui.cutAt] : ui.from > 1 ? [ui.from, last] : null;
   const e = store.addEntry({ planId: ctx.plan.id, idx: ui.idx, ref: ctx.plan.readings[ui.idx], label, verses, ...(short ? { partial: true } : {}), ...(span ? { span } : {}), ...fields });
   ui.lastEntryId = e.id;
+  if (wrote(e)) ui.unfurl = e.id;
   store.clearDraft(draftKey(ui.idx));
   if (short) store.setResume(ctx.plan.id, { idx: ui.idx, from: ui.cutAt + 1 });
   else store.setPos(ctx.plan.id, (ui.idx + 1) % planLen()); // also clears any resume point

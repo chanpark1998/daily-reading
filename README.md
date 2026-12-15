@@ -6,6 +6,7 @@ One chapter a day, with notes and a place to reflect. It's an installable web ap
 - **Text:** Berean Standard Bible (public domain), with ESV and NLT links that open the Bible app.
 - **Notes:** Tyndale Open Study Notes (CC BY-SA 4.0), plus book walk-throughs, chapter orientation and explainers written for this app.
 - **Reflection:** one line a day, with SOAP (Scripture, Observation, Application, Prayer) folded underneath. Tap verses to pin them. Drafts save as you type.
+- **Vineyard:** the top of the Shelf is an ink-wash row of vines, one plant per book in Bible order and one vine per kind of book. Every day you write on grows a leaf, sized by how much you wrote; every finished book hangs a bunch of grapes. Leaves start light green and deepen over a few months, and turn gold after a year. Tap a leaf to read that day. On the done screen, today's leaf unfurls. Drawn by `js/vine.js`.
 - **Shelf:** every book is a spine that fills as you read and write. Finish a book and bind it: say what it's about in your own words and pick its key verse. Milestones mark the way.
 - **Idea cards (Zettelkasten):** turn what stood out into one idea, as a claim, with its verses and tags. The app suggests links from shared verses, OpenBible cross-references, tags and wording. A card with four links becomes a hub and invites a structure note: what those cards say together.
 - **Map:** your cards and links as a graph, coloured by part of the New Testament, so clusters show up over time.

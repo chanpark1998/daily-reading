@@ -11,6 +11,7 @@ import { bookProgress, isComplete, bound, milestones, wrote } from './progress.j
 import { suggest, linksOf, linkId, degree, HUB_AT, tagIndex, parseTags } from './links.js';
 import { groupOf } from './canon.js';
 import { renderMap } from './map.js';
+import { renderVine } from './vine.js';
 import { pendingReview, entriesInWeek, reviewsDone } from './weekly.js';
 
 export const PAGE_ROUTES = ['shelf', 'book', 'bind', 'cards', 'card', 'new-card', 'edit-card', 'structure', 'new-structure', 'edit-structure', 'review', 'print', 'map', 'week'];
@@ -66,6 +67,8 @@ function renderShelf() {
   page().innerHTML = `
     <header class="phead"><h1>Your shelf</h1>
       <p class="soft">${nBound} of ${books.length} books bound · ${chaptersRead} of ${total} chapters · ${cards.length} ${cards.length === 1 ? 'card' : 'cards'} · ${entries.filter(wrote).length} written entries</p></header>
+    <section class="vineyard" id="vineyard" aria-label="Your vineyard: a leaf for every day you wrote, grapes for every finished book"></section>
+    <p class="soft small legend">A leaf for each day you wrote, sized by how much · grapes for each finished book · tap a leaf to read that day</p>
     <div class="shelf">${spines}</div>
     <p class="soft small legend"><span class="key kw"></span>written on <span class="key kr"></span>read <span class="key kb"></span>bound · tap a book to open its notebook</p>
     <div class="grid2">
@@ -79,6 +82,7 @@ function renderShelf() {
         <p>Everything you've written, book by book, ready to read or print.</p><a class="btn" href="#print">Open the notebook</a></section>
     </div>
     <section class="card pad"><h3>Milestones</h3><ul class="ms">${ms.map((m) => `<li class="${m.done ? 'done' : ''}"><span class="tick">${m.done ? '✓' : ''}</span><span>${esc(m.name)}</span></li>`).join('')}</ul></section>`;
+  renderVine($('vineyard'), { height: window.innerWidth >= 1000 ? 320 : 270, bud: !store.readOn().length });
 }
 
 // ---------- one book's notebook ----------
